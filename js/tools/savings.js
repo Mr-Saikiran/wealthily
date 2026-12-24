@@ -23,7 +23,7 @@ export default {
       el('div', { class: 'grid-2' }, [
         field('Fixed expenses per month', moneyInput(s.fixed, (n) => set({ fixed: n })), derivedHint(s, 'fixed', 'Rent, EMIs, bills, insurance, school fees', set, rebuild)),
         field('Variable expenses per month', moneyInput(s.variable, (n) => set({ variable: n })), derivedHint(s, 'variable', 'Food, transport, shopping, fun', set, rebuild)),
-        field('Current savings', moneyInput(s.current, (n) => set({ current: n }))),
+        field('Current savings', moneyInput(s.current, (n) => set({ current: n })), s._derived?.current ? 'Cash and bank balances from Wealth Ally. Type a number to use your own.' : undefined),
         field('Main goal', select(s.goal, Object.entries(GOALS), (v) => set({ goal: v }))),
         field('Goal amount (optional)', moneyInput(s.goalAmount, (n) => set({ goalAmount: n })), 'For travel, a home down payment, investing or debt'),
         field('Your income is', select(s.stability, [['stable', 'Stable (salary)'], ['variable', 'Variable (freelance, commission)']], (v) => set({ stability: v }))),

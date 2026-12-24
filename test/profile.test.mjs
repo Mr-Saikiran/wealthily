@@ -39,7 +39,7 @@ test('facts: income falls back to the income sources when none is entered', () =
 test('viewState fills a module from the shared data and marks what was worked out', () => {
   const p = person();
   const debt = viewState('debt', p);
-  assert.equal(debt._derived.debts, true);
+  assert.equal(debt._derived.debts, 'spending');
   assert.equal(debt.debts[0].min, 12000);
   const savings = viewState('savings', p);
   assert.equal(savings.income, 100000);

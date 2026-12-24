@@ -2,7 +2,7 @@
 // (loaded only when needed); nothing is uploaded. Links are fetched by the phone app itself, by the
 // browser when the host allows it, or else through techswitch.in's statement fetcher (PDF/CSV only,
 // nothing kept), because report hosts such as Axio's do not let other websites read their files.
-import { rowsFromPages, rowsFromText, toTransactions } from './engines/statement.js';
+import { rowsFromPages, rowsFromText, toTransactions, toLines } from './engines/statement.js';
 import { isNative } from './native.js';
 
 let pdfjsPromise;
@@ -33,7 +33,7 @@ async function readPdf(bytes, askPassword) {
     } catch (e) {
       if (e?.name !== 'PasswordException') throw e;
       password = await askPassword(attempt > 0);
-      if (password == null) throw new Error('This PDF is password-protected. Bank statements often use your date of birth or customer ID as the password.');
+      if (password == null) throw new Error('This PDF is password-protected. Bank statements often use your date of birth or customer ID; a CAMS statement uses the password you set when requesting it; NSDL and CDSL statements use your PAN.');
     }
   }
 }
@@ -51,8 +51,16 @@ export async function readStatement(bytes, { name = 'statement', source = 's', a
     parsed = rowsFromText(text);
   }
   const txns = toTransactions(parsed.rows, { order: parsed.order, source });
-  if (!txns.length) throw new Error(`No transactions found in ${name}. FinAdvizor reads statements with a date and an amount on each row.`);
+  if (!txns.length) throw new Error(`No transactions found in ${name}. Wealthily reads statements with a date and an amount on each row.`);
   return { txns, period: parsed.period, layout: parsed.layout };
+}
+
+/** A PDF's text, one string per printed line (for holdings statements such as CAS). */
+export async function pdfLines(bytes, askPassword = async () => null) {
+  if (!isPdfBytes(bytes)) throw new Error('That file is not a PDF. Use the CAS PDF from your email.');
+  const pages = await readPdf(bytes, askPassword);
+  if (!pages.some((p) => p.length)) throw new Error('This PDF has no text in it (it is probably a scan), so it cannot be read.');
+  return pages.flatMap((items) => toLines(items, 2.5).map((l) => l.items.map((i) => i.str).join('  ').replace(/[ \t]{3,}/g, '  ').trim()).filter(Boolean));
 }
 
 export async function readFile(file, opts) {
@@ -82,7 +90,7 @@ export async function fetchLink(raw) {
     const res = await fetch(url.href, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) });
     if (res.ok) return new Uint8Array(await res.arrayBuffer());
   } catch { /* blocked by CORS; use the fetcher */ }
-  const base = isNative() ? 'https://techswitch.in/finadvizor/' : new URL('./', location.href).href;
+  const base = isNative() ? 'https://techswitch.in/wealthily/' : new URL('./', location.href).href;
   let res;
   try {
     res = await fetch(new URL(`api/fetch?url=${encodeURIComponent(url.href)}`, base), { credentials: 'omit', signal: AbortSignal.timeout(60000) });

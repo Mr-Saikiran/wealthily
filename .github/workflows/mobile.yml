@@ -75,7 +75,7 @@ jobs:
             apk=android/app/build/outputs/apk/debug/app-debug.apk
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
-          cp "$apk" "dist/finadvizor-$VERSION-android.apk"
+          cp "$apk" "dist/wealthily-$VERSION-android.apk"
           (cd dist && sha256sum ./*.apk > SHA256SUMS-android && cat SHA256SUMS-android)
       - uses: actions/upload-artifact@v4
         with:
@@ -114,7 +114,7 @@ jobs:
           plutil -p "$app/Info.plist" | grep -E '"CFBundle(Identifier|ShortVersionString|Version|DisplayName)"'
           mkdir -p dist/Payload
           cp -R "$app" dist/Payload/
-          (cd dist && zip -qry "finadvizor-$VERSION-ios-unsigned.ipa" Payload && rm -rf Payload \
+          (cd dist && zip -qry "wealthily-$VERSION-ios-unsigned.ipa" Payload && rm -rf Payload \
             && shasum -a 256 ./*.ipa > SHA256SUMS-ios && cat SHA256SUMS-ios)
       - uses: actions/upload-artifact@v4
         with:
@@ -161,15 +161,15 @@ jobs:
           tag="$TAG"
           if [ "$SIGNED" = "true" ]; then android="release-signed"; else android="debug-signed (fine for sideloading; not for the Play Store)"; fi
           cat > notes.md <<NOTES
-          FinAdvizor $tag: six money analyses on one set of your numbers, as a phone app. Same app as https://techswitch.in/finadvizor/. It works offline; "Run with Claude" needs a connection and your own Anthropic API key.
+          Wealthily $tag: six money analyses on one set of your numbers, as a phone app. Same app as https://techswitch.in/wealthily/. It works offline; "Run with Claude" needs a connection and your own Anthropic API key.
 
           $(if [ -f .github/whats-new.md ]; then printf '### What is new\n\n'; sed 's/^/          /' .github/whats-new.md; fi)
 
           ### Android
-          \`finadvizor-$version-android.apk\` is $android. On your phone, open it and allow "install unknown apps" for your browser or file manager. Android 7.0 or newer.
+          \`wealthily-$version-android.apk\` is $android. On your phone, open it and allow "install unknown apps" for your browser or file manager. Android 7.0 or newer.
 
           ### iPhone (unsigned preview)
-          \`finadvizor-$version-ios-unsigned.ipa\` is built without an Apple signature, because the project has no Apple Developer account yet. iPhones only run signed apps, so install it with a sideloading tool such as AltStore or Sideloadly, which signs it with your own Apple ID (apps signed with a free Apple ID stop opening after 7 days until re-signed).
+          \`wealthily-$version-ios-unsigned.ipa\` is built without an Apple signature, because the project has no Apple Developer account yet. iPhones only run signed apps, so install it with a sideloading tool such as AltStore or Sideloadly, which signs it with your own Apple ID (apps signed with a free Apple ID stop opening after 7 days until re-signed).
 
           \`SHA256SUMS-android\` and \`SHA256SUMS-ios\` list the checksums.
           NOTES
@@ -180,7 +180,7 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
-          name: FinAdvizor ${{ env.TAG }}
+          name: Wealthily ${{ env.TAG }}
           body_path: notes.md
           files: |
             dist/*.apk

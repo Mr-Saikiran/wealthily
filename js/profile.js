@@ -19,10 +19,12 @@ export function get() {
   return cached;
 }
 
-let cachedFacts = null, factsFor = null;
+let cachedFacts = null, factsFor = null, factsWealth = null;
+/** Worked-out numbers for every module, from the profile and Wealth Ally's holdings and loans. */
 export function facts() {
   const p = get();
-  if (factsFor !== p) { cachedFacts = computeFacts(p); factsFor = p; }
+  const w = store.getWealth();
+  if (factsFor !== p || factsWealth !== w) { cachedFacts = computeFacts(p, w); factsFor = p; factsWealth = w; }
   return cachedFacts;
 }
 
@@ -45,4 +47,4 @@ export function replace(next) {
 export const example = () => exampleProfile(examples);
 export const blank = blankProfile;
 /** After import or erase in Settings. */
-export function reload() { cached = null; factsFor = null; }
+export function reload() { cached = null; factsFor = null; factsWealth = null; }

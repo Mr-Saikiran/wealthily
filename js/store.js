@@ -1,8 +1,19 @@
 // Everything is saved in this browser only (localStorage). Nothing is sent anywhere
 // except the prompt you choose to send to Claude with your own key.
 
-const KEY = 'finadvizor:v1';
-const KEY_API = 'finadvizor:apikey';
+const KEY = 'wealthily:v1';
+const KEY_API = 'wealthily:apikey';
+
+// The app was called FinAdvizor; its saves move to the new names once.
+try {
+  for (const name of ['v1', 'apikey', 'theme']) {
+    for (const area of [localStorage, sessionStorage]) {
+      const old = area.getItem(`finadvizor:${name}`);
+      if (old !== null && area.getItem(`wealthily:${name}`) === null) area.setItem(`wealthily:${name}`, old);
+      area.removeItem(`finadvizor:${name}`);
+    }
+  }
+} catch { /* storage blocked */ }
 
 const read = () => {
   try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
@@ -34,6 +45,26 @@ export function saveProfile(data) {
   persist();
 }
 
+// Wealth Ally: holdings, debts and connections. Exchange API secrets are kept apart (see connectorKeys)
+// so they never go into a backup file.
+const NO_WEALTH = Object.freeze({ holdings: [], debts: [], connections: {} });
+export const getWealth = () => state.wealth || NO_WEALTH;
+export function saveWealth(data) {
+  state.wealth = data;
+  persist();
+}
+const KEY_CONNECT = 'wealthily:connectors';
+export function connectorKeys() {
+  try { return JSON.parse(localStorage.getItem(KEY_CONNECT) || sessionStorage.getItem(KEY_CONNECT) || '{}'); } catch { return {}; }
+}
+export function setConnectorKeys(keys, remember = true) {
+  try {
+    localStorage.removeItem(KEY_CONNECT);
+    sessionStorage.removeItem(KEY_CONNECT);
+    if (Object.keys(keys).length) (remember ? localStorage : sessionStorage).setItem(KEY_CONNECT, JSON.stringify(keys));
+  } catch { /* blocked */ }
+}
+
 export const getAnswer = (id) => state.answers?.[id];
 export function saveAnswer(id, answer) {
   (state.answers ??= {})[id] = answer;
@@ -53,18 +84,19 @@ export function setApiKey(key, remember) {
 }
 
 export function exportAll() {
-  return JSON.stringify({ app: 'finadvizor', version: 2, exportedAt: new Date().toISOString(), profile: state.profile || null, tools: state.tools || {}, settings: { ...settings() }, answers: state.answers || {} }, null, 2);
+  return JSON.stringify({ app: 'wealthily', version: 3, exportedAt: new Date().toISOString(), profile: state.profile || null, wealth: state.wealth || null, tools: state.tools || {}, settings: { ...settings() }, answers: state.answers || {} }, null, 2);
 }
 export function importAll(json) {
   const data = JSON.parse(json);
-  if (data?.app !== 'finadvizor') throw new Error('This file is not a FinAdvizor backup.');
-  state = { profile: data.profile || undefined, tools: data.tools || {}, settings: { ...DEFAULT_SETTINGS, ...(data.settings || {}) }, answers: data.answers || {} };
+  if (data?.app !== 'wealthily' && data?.app !== 'finadvizor') throw new Error('This file is not a Wealthily backup.');
+  state = { profile: data.profile || undefined, wealth: data.wealth || undefined, tools: data.tools || {}, settings: { ...DEFAULT_SETTINGS, ...(data.settings || {}) }, answers: data.answers || {} };
   persist();
 }
 export function eraseAll() {
   state = {};
   try { localStorage.removeItem(KEY); } catch {}
   setApiKey('', false);
+  setConnectorKeys({});
 }
 
 function persist() {

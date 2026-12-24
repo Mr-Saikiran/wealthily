@@ -4,6 +4,7 @@
 // Pure functions: no DOM, no storage (js/profile.js keeps it in the browser).
 import { summarize, withStatement, merchantKey } from './statement.js';
 import { analyze as analyzeSpending } from './spending.js';
+import { summary as wealthSummary, DEBTS } from './wealth.js';
 
 const blankExpense = () => ({ name: '', amount: 0, freq: 'monthly', category: '' });
 
@@ -68,8 +69,8 @@ export function statementSources(statement, months) {
   return rows;
 }
 
-/** What can be worked out from the profile, for every module to use. */
-export function facts(p) {
+/** What can be worked out from the profile (and Wealth Ally's holdings and loans), for every module to use. */
+export function facts(p, wealth = null) {
   const st = p.statement?.txns?.length ? summarize(p.statement) : null;
   const sources = st ? statementSources(p.statement, st.months) : [];
   const ownSources = hasRows(p.sources) ? p.sources : [];
@@ -80,14 +81,20 @@ export function facts(p) {
   const spending = spend.empty ? 0 : Math.round(spend.total);
   const fixed = Math.round(sum(cats.filter((c) => FIXED.has(c.key)), (c) => c.total));
   const loans = cats.find((c) => c.key === 'debt')?.items || [];
-  const debts = loans.map((e) => ({ name: e.name.replace(/\s*\(\d+×\)$/, ''), balance: '', rate: '', min: Math.round(e.monthly), fromSpending: true }));
+  // Loans: Wealth Ally's list has balances and rates, so it wins over EMIs spotted in spending.
+  const owed = (wealth?.debts || []).filter((d) => +d.balance > 0);
+  const debts = owed.length
+    ? owed.map((d) => ({ name: d.name || DEBTS[d.kind]?.label || 'Loan', balance: +d.balance, rate: d.rate ?? DEBTS[d.kind]?.rate ?? '', min: +d.emi || 0, fromWealth: true }))
+    : loans.map((e) => ({ name: e.name.replace(/\s*\(\d+×\)$/, ''), balance: '', rate: '', min: Math.round(e.monthly), fromSpending: true }));
   const salaryCredits = st ? (p.statement.txns.filter((t) => t.dir === 'credit' && t.use === 'income' && SALARY(t))) : [];
   let annualSalary = salaryCredits.length ? Math.round((sum(salaryCredits, (t) => t.amount) / st.months) * 12) : 0;
   if (!annualSalary) {
     const s = (ownSources.length ? ownSources : []).find((x) => /salary|wage|payroll/i.test(x.name || ''));
     if (s) annualSalary = Math.round(+s.monthly * 12);
   }
+  const ws = wealth?.holdings?.length || owed.length ? wealthSummary(wealth, spending) : null;
   return {
+    wealth: ws, liquid: ws?.liquid || 0, netWorth: ws?.netWorth ?? null,
     income, incomeFrom, sources, spending, fixed, variable: Math.max(0, spending - fixed), debts,
     emi: Math.round(sum(loans, (e) => e.monthly)), annualSalary, surplus: income - spending, statement: st,
     spendingFrom: st ? (hasRows(p.expenses) ? 'statement and your list' : 'statement') : hasRows(p.expenses) ? 'your list' : 'none',
@@ -102,12 +109,13 @@ export function viewState(id, p, f = facts(p)) {
   const derived = {};
   if (id === 'spending') s.income = +p.income || f.income;
   if (id === 'income' && !hasRows(p.sources)) { s.sources = f.sources.length ? f.sources : [{ name: '', monthly: 0 }]; derived.sources = f.sources.length > 0; }
-  if (id === 'debt' && !hasRows(p.debts)) { s.debts = f.debts.length ? f.debts : [{ name: '', balance: 0, rate: '', min: 0 }]; derived.debts = f.debts.length > 0; }
+  if (id === 'debt' && !hasRows(p.debts)) { s.debts = f.debts.length ? f.debts : [{ name: '', balance: 0, rate: '', min: 0 }]; derived.debts = f.debts.length ? (f.debts[0].fromWealth ? 'wealth' : 'spending') : false; }
   if (id === 'savings') {
     s.income = +p.income || f.income;
     derived.fixed = p.fixed == null; derived.variable = p.variable == null;
     if (derived.fixed) s.fixed = f.fixed;
     if (derived.variable) s.variable = f.variable;
+    if (!(+p.savingsNow) && f.liquid) { s.current = f.liquid; derived.current = true; }
   }
   if (id === 'salary' && !(+p.salaryNow) && f.annualSalary) { s.current = f.annualSalary; derived.current = true; }
   s._derived = derived;

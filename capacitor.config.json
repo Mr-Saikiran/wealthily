@@ -1,6 +1,6 @@
 {
-  "appId": "in.techswitch.finadvizor",
-  "appName": "FinAdvizor",
+  "appId": "in.techswitch.wealthily",
+  "appName": "Wealthily",
   "webDir": "www",
   "backgroundColor": "#04181c",
   "android": {

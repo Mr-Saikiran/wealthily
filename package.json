@@ -1,5 +1,5 @@
 {
-  "name": "finadvizor",
+  "name": "wealthily",
   "private": true,
   "type": "module",
   "description": "Six personal-finance tools that run in the browser, with Claude for a personalised plan. Also packaged as Android and iOS apps with Capacitor.",
@@ -20,7 +20,7 @@
     "pdfjs-dist": "^6.5.438",
     "sharp": "^0.35.6"
   },
-  "version": "1.1.0",
+  "version": "2.0.0",
   "dependencies": {
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",

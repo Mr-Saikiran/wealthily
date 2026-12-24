@@ -24,7 +24,7 @@ const centred = async (size, inner, fill) => {
 
 const splash = (await square(2732, SPLASH).composite([
   { input: await sharp(Buffer.from(svg)).resize(640, 640).png().toBuffer(), left: 1046, top: 920 },
-  { input: Buffer.from(`<svg xmlns='http://www.w3.org/2000/svg' width='2732' height='200'><text x='1366' y='140' text-anchor='middle' font-family='Helvetica, Arial, sans-serif' font-weight='700' font-size='120' fill='#e4f6f8'>FinAdvizor</text></svg>`), left: 0, top: 1640 },
+  { input: Buffer.from(`<svg xmlns='http://www.w3.org/2000/svg' width='2732' height='200'><text x='1366' y='140' text-anchor='middle' font-family='Helvetica, Arial, sans-serif' font-weight='700' font-size='120' fill='#e4f6f8'>Wealthily</text></svg>`), left: 0, top: 1640 },
 ]).png().toBuffer());
 
 const out = [

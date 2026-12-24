@@ -29,7 +29,7 @@ export default {
       ]),
       el('fieldset', { class: 'field' }, [
         el('legend', { class: 'label' }, 'Ideas you’re considering (up to 5)'),
-        el('p', { class: 'hint' }, 'Leave some blank and FinAdvizor suggests ideas that fit your skills.'),
+        el('p', { class: 'hint' }, 'Leave some blank and Wealthily suggests ideas that fit your skills.'),
         ...ideas.map((v, i) => textInput(v, (val) => set((cur) => {
           const next = [...(cur.ideas || []), '', '', '', '', ''].slice(0, 5);
           next[i] = val;

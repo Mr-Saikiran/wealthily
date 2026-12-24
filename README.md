@@ -1,10 +1,45 @@
-# FinAdvizor
+# Wealthily
 
-Six personal-finance analyses that run in the browser on one set of your numbers, with Claude when you want a personalised plan. Live at **https://techswitch.in/finadvizor/**, and as Android and iPhone apps on the [releases page](https://github.com/Mr-Saikiran/finadvizor/releases/latest).
+Your money in one place, analysed six ways. **Wealth Ally** brings together everything you own and owe: bank accounts, deposits, mutual funds, stocks, NPS, EPF, PPF, Sukanya Samriddhi, crypto and cash. Six analyses then work from your spending and those balances, with Claude when you want a personalised plan. It runs in the browser, and keeps your data on your device. Live at **https://techswitch.in/wealthily/**, and as Android and iPhone apps on the [releases page](https://github.com/Mr-Saikiran/wealthily/releases/latest).
 
-## One profile, six modules
+Wealthily was called FinAdvizor until version 2.0. Saved data moves to the new name automatically, and the old address redirects.
 
-You add your data once, on **Your data**: import a bank or expense-app statement, type your expenses, or both. All six modules read that same profile, and what one can work out fills in the others:
+## Wealth Ally
+
+Wealth Ally (`#/wealth`) is the net-worth side of the app.
+
+- **What it shows.** Net worth; quick-access money and how many months of spending it covers; money that is locked in; gain on cost; where your money is by asset class; and what each scheme will be worth when it matures.
+- **Asset classes.** Mutual funds are classed from their names (liquid, debt, gold, hybrid at 60/40, equity). NPS is classed by your equity share. SGBs and gold or silver ETFs count as gold.
+- **Checks.** It flags a thin emergency fund, idle cash, one holding over 40% of your assets, crypto over 10%, credit card debt, a missing opening date and values older than 45 days.
+- **Maturity projections:**
+  - **PPF:** 15 years from opening, then 5-year extensions; ₹1.5 lakh a year at most.
+  - **Sukanya Samriddhi:** deposits for 15 years and maturity 21 years after opening; it also notes the 50% withdrawal for education once your daughter turns 18.
+  - **EPF:** to age 58, with your monthly contribution.
+  - **NPS:** to age 60, with the 60% lump sum and the 40% annuity.
+  - **FDs:** to the maturity date, compounded quarterly.
+  - Rates start at PPF 7.1%, Sukanya Samriddhi 8.2% and EPF 8.25%, plus an assumed 10% for NPS. Each holding can use its own rate.
+- **Link to the analyses.** Loans you add here, with balances and rates, become the Debt Elimination list. Cash and bank balances become the current savings in the Automated Savings System.
+
+Holdings come from five places:
+
+| Source | Covers | How |
+|---|---|---|
+| **Account Aggregator** (Finvu, OneMoney, CAMS Finserv, …) | Savings and current accounts, FDs, RDs, mutual funds (CAMS, KFintech), shares and ETFs (CDSL, NSDL), NPS, government securities | You approve one consent in your AA app. techswitch.in's gateway fetches the data as a Financial Information User and passes it back without keeping it. It stays switched off until FIU credentials are added (see below). |
+| **CAMS / KFintech CAS** (PDF) | Every mutual fund folio across all fund houses: units, NAV, cost and value | Request a *detailed* CAS from CAMS or MF Central and import the PDF. It is read on the device; the password stays there too. |
+| **NSDL / CDSL e-CAS** (PDF) | Shares, ETFs, bonds and SGBs in all your demat accounts | Import the monthly depository statement (password: usually your PAN). |
+| **Zerodha** (Kite Connect) | Shares, ETFs and SGBs held with Zerodha, with average cost and last price | Create a free Kite Connect *Personal* app with the redirect URL `https://techswitch.in/wealthily/?kite-return`, paste its key and secret, and log in to Zerodha. The device computes the login checksum, so the secret stays on it; the relay forwards only the token exchange and the holdings call. Login lasts until 6 am the next day. Web only, because Kite returns to a web page. |
+| **CoinDCX, CoinSwitch, WazirX** | Coin balances, valued in INR | A read-only API key. Requests are signed on the device with WebCrypto (HMAC-SHA256, or Ed25519 for CoinSwitch) and relayed to the exchange's balance endpoint. The secret never leaves the device and is not part of backups. |
+| **By hand** | NPS, EPF, PPF, Sukanya Samriddhi, deposits, cash, gold, property, insurance, anything else | Type the balance from the passbook or statement. EPFO, India Post and the small-savings schemes have no open API. |
+
+**Refresh prices** updates mutual funds from AMFI's daily NAV file (matched by ISIN) and crypto from CoinDCX's public ticker. Statements and connections update the holdings they brought in, so nothing is duplicated. A holding that a source stops reporting is marked, not deleted.
+
+### Switching on the Account Aggregator
+
+Only an entity regulated by RBI, SEBI, IRDAI or PFRDA can be a Financial Information User (FIU) on India's Account Aggregator network, the way Fold and INDmoney are. An individual developer can use the network through a licensed technology service provider: test with its sandbox, then go live through a regulated partner. The gateway in `techswitch-website/src/wealthily/aa.js` speaks to such a provider. It reads its configuration from Worker secrets, and the app shows "Connect with Finvu" once they are set. The secret names and steps are in that repository's README.
+
+## One profile, six analyses
+
+You add your spending once, on **Your data**: import a bank or expense-app statement, type your expenses, or both. All six modules read that same profile, and what one can work out fills in the others:
 
 - income found in the statement (or your income sources) is the income for every module;
 - loan EMIs in your spending start the debt list, so you only add each balance and rate;
@@ -40,9 +75,16 @@ Counted spending becomes monthly rows (one per merchant, small ones grouped by c
 
 ## Privacy
 
-There is no backend that stores anything. Inputs, imported transactions, answers and settings live in the browser’s `localStorage`. Attached statements are read on the device with pdf.js. A statement *link* is downloaded by the phone app itself, or by the browser when the host allows it; most report hosts do not, so the website then fetches it through `techswitch.in/finadvizor/api/fetch` (a small Cloudflare Worker in `techswitch-website/src/worker.js`: https only, PDF or CSV only, at most 20 MB, nothing logged or kept). The API key is stored only in this browser (or only for the session, if you untick “Remember”) and is sent only to `api.anthropic.com`, directly from the browser. Export, import and erase are in Settings.
+There is no backend that stores anything. Inputs, imported transactions, holdings, answers and settings live in the browser’s `localStorage`. Attached statements (bank, CAS, e-CAS) are read on the device with pdf.js.
 
-FinAdvizor is for education and planning, not licensed financial, tax or legal advice.
+The small Cloudflare Worker at `techswitch.in/wealthily/api/` (`techswitch-website/src/worker.js`) keeps nothing, and only does what a web page can't do by itself:
+
+- **Statement links.** It fetches a statement link when the host blocks browsers: https only, PDF or CSV only, at most 20 MB.
+- **Prices.** It serves AMFI NAVs and CoinDCX prices.
+- **Exchange relay.** It relays device-signed balance requests to the three exchanges' fixed endpoints.
+- **Account Aggregator.** It runs the AA consent and data fetch, once that is switched on. The API key is stored only in this browser (or only for the session, if you untick “Remember”) and is sent only to `api.anthropic.com`, directly from the browser. Export, import and erase are in Settings.
+
+Wealthily is for education and planning, not licensed financial, tax or legal advice.
 
 ## Run it locally
 
@@ -75,6 +117,13 @@ js/prompts.js         the six expert prompts, filled in with the user's data
 js/engines/statement.js  statement parsing, duplicate/transfer/anomaly checks, monthly rows (unit-tested)
 js/importer.js        reads PDFs (pdf.js) and CSVs, fetches statement links
 js/tools/statement-ui.js  import panel and the transaction review dialog
+js/wealth/page.js     Wealth Ally: net worth, allocation, maturities, holdings and loans, editors
+js/wealth/connectors.js  CAS / e-CAS import and review, price refresh, the connector cards
+js/wealth/aa.js       Account Aggregator consent and fetch (talks to the techswitch.in gateway)
+js/wealth/crypto.js   CoinDCX, CoinSwitch and WazirX: request signing on the device
+js/wealth/kite.js     Zerodha Kite Connect: login, checksum on the device, holdings
+js/engines/wealth.js  net worth, asset classes, projections for PPF/SSY/EPF/NPS/FD, checks, merging (unit-tested)
+js/engines/holdings-import.js  reads CAMS/KFintech CAS and NSDL/CDSL e-CAS text into holdings (unit-tested)
 js/ai.js              Claude call: streaming, adaptive thinking, refusal fallback, friendly errors
 js/markdown.js        safe Markdown renderer for answers (escapes all HTML)
 js/chart.js           SVG line chart with hover tooltip and table view
@@ -90,24 +139,24 @@ npm install && npm run vendor
 
 ## Hosting on techswitch.in
 
-techswitch.in is a Cloudflare Worker serving the static files of [`techswitch-website`](https://github.com/Mr-Saikiran/techswitch-website). FinAdvizor is copied into `public/finadvizor/` there, the same way Workout Splits is copied into `public/splits/`. All paths in the app are relative, so it works under any sub-path.
+techswitch.in is a Cloudflare Worker serving the static files of [`techswitch-website`](https://github.com/Mr-Saikiran/techswitch-website). Wealthily is copied into `public/wealthily/` there, the same way Workout Splits is copied into `public/splits/`. All paths in the app are relative, so it works under any sub-path. `/finadvizor/` redirects to `/wealthily/`.
 
 In a `techswitch-website` checkout next to this repo:
 
 ```bash
-npm run sync:finadvizor
+npm run sync:wealthily
 ```
 
-Then commit `public/finadvizor` and push to `master`. The Deploy workflow publishes it.
+Then commit `public/wealthily` and push to `master`. The Deploy workflow publishes it.
 
 ## Phone apps
 
-The Android and iOS apps are the same web app wrapped with [Capacitor](https://capacitorjs.com/) (app id `in.techswitch.finadvizor`). The app works offline. Downloads (backups, answers, CSV) open the share sheet, and links open in the system browser or the Claude app.
+The Android and iOS apps are the same web app wrapped with [Capacitor](https://capacitorjs.com/) (app id `in.techswitch.wealthily`; versions before 2.0 were `in.techswitch.finadvizor`, so the new app installs alongside the old one). The app works offline. Downloads (backups, answers, CSV) open the share sheet, and links open in the system browser or the Claude app.
 
-**Install.** Get the files from the [latest release](https://github.com/Mr-Saikiran/finadvizor/releases/latest):
+**Install.** Get the files from the [latest release](https://github.com/Mr-Saikiran/wealthily/releases/latest):
 
-- **Android:** open `finadvizor-<version>-android.apk` on the phone and allow installs from your browser or file manager. Android 7.0 or newer.
-- **iPhone:** `finadvizor-<version>-ios-unsigned.ipa` has no Apple signature yet. Install it with AltStore or Sideloadly, which sign it with your own Apple ID (a free Apple ID needs a re-sign every 7 days).
+- **Android:** open `wealthily-<version>-android.apk` on the phone and allow installs from your browser or file manager. Android 7.0 or newer.
+- **iPhone:** `wealthily-<version>-ios-unsigned.ipa` has no Apple signature yet. Install it with AltStore or Sideloadly, which sign it with your own Apple ID (a free Apple ID needs a re-sign every 7 days).
 
 **Build.** The `Mobile apps` workflow (`.github/workflows/mobile.yml`) builds the APK on Ubuntu and the unsigned IPA on macOS for every change to `master`. To publish a release, raise `version` in `package.json` and push to `master`: when no release `v<version>` exists yet, the workflow creates the tag and the release with both files. Pushing a matching `v*` tag does the same, and running the workflow by hand with **publish** ticked replaces the files of the current version's release. The APK is debug-signed unless these repository secrets exist, in which case it is release-signed: `FA_KEYSTORE_BASE64` (the `.jks` file, base64), `FA_KEYSTORE_PASSWORD`, `FA_KEY_ALIAS` and `FA_KEY_PASSWORD`. Keep the same keystore for every release, or Android refuses to install updates over the old app.
 

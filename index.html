@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>FinAdvizor: six money tools, with Claude when you want a second opinion</title>
-<meta name="description" content="Income stream map, debt payoff planner, spending leak detector, salary negotiation scripts, automated savings system and side hustle validator. Free, private, runs in your browser.">
+<title>Wealthily: your money in one place, analysed six ways</title>
+<meta name="description" content="Net worth across banks, mutual funds, stocks, NPS, EPF, PPF, Sukanya Samriddhi and crypto, plus six money analyses: spending leaks, debt payoff, savings, income streams, salary scripts and side hustles. Private: runs on your device.">
 <meta name="theme-color" content="#0f3d2e">
-<meta property="og:title" content="FinAdvizor">
-<meta property="og:description" content="Six money tools for income, debt, spending, salary, savings and side hustles, with Claude for a personalised plan.">
+<meta property="og:title" content="Wealthily">
+<meta property="og:description" content="All your money in one place, and six analyses of it, with Claude for a personalised plan.">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css">
-<script>try { const d = document.documentElement, t = localStorage.getItem('finadvizor:theme'), m = localStorage.getItem('mode'); if (t === 'cyan') { d.dataset.theme = 'cyan'; d.dataset.mode = 'dark'; } else if (m === 'dark' || m === 'light') d.dataset.mode = m; } catch {}</script>
+<script>try { const d = document.documentElement, t = (localStorage.getItem('wealthily:theme') || localStorage.getItem('finadvizor:theme')), m = localStorage.getItem('mode'); if (t === 'cyan') { d.dataset.theme = 'cyan'; d.dataset.mode = 'dark'; } else if (m === 'dark' || m === 'light') d.dataset.mode = m; } catch {}</script>
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -21,7 +21,7 @@
 <header class="topbar">
   <a class="brand" href="#/" data-route="">
     <img src="img/icon.svg" alt="" width="28" height="28">
-    <span>Fin<b>Advizor</b></span>
+    <span>Wealth<b>ily</b></span>
   </a>
   <nav class="top-actions" aria-label="App">
     <a href="#/settings" data-route="settings" class="btn ghost small">Settings</a>
@@ -35,12 +35,12 @@
     <nav id="tool-nav" aria-label="Tools"></nav>
   </aside>
   <main id="main" tabindex="-1">
-    <noscript><p class="callout">FinAdvizor needs JavaScript to run its calculators.</p></noscript>
+    <noscript><p class="callout">Wealthily needs JavaScript to run its calculators.</p></noscript>
   </main>
 </div>
 <footer class="footer">
-  <p>FinAdvizor is for education and planning, not licensed financial, tax or legal advice. Your data stays on this device.</p>
-  <p><a class="web-only" href="https://github.com/Mr-Saikiran/finadvizor/releases/latest" target="_blank" rel="noopener noreferrer">Android and iPhone apps</a><span class="web-only"> · </span><a href="https://github.com/Mr-Saikiran/finadvizor" target="_blank" rel="noopener noreferrer">Source on GitHub</a></p>
+  <p>Wealthily is for education and planning, not licensed financial, tax or legal advice. Your data stays on this device.</p>
+  <p><a class="web-only" href="https://github.com/Mr-Saikiran/wealthily/releases/latest" target="_blank" rel="noopener noreferrer">Android and iPhone apps</a><span class="web-only"> · </span><a href="https://github.com/Mr-Saikiran/wealthily" target="_blank" rel="noopener noreferrer">Source on GitHub</a></p>
 </footer>
 </body>
 </html>

@@ -14,6 +14,9 @@ import spending from './tools/spending.js';
 import salary from './tools/salary.js';
 import savings from './tools/savings.js';
 import hustle from './tools/hustle.js';
+import { showWealth, wealthTeaser } from './wealth/page.js';
+import { handleReturn as aaReturn } from './wealth/aa.js';
+import { handleReturn as kiteReturn } from './wealth/kite.js';
 
 const TOOLS = [income, debt, spending, salary, savings, hustle];
 const byId = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
@@ -26,9 +29,9 @@ setCurrency(store.settings().currency);
 initNative();
 
 // ---------- theme ----------
-// Light and dark share techswitch.in's "mode" setting; dark cyan is FinAdvizor's own (stored as a dark mode too).
+// Light and dark share techswitch.in's "mode" setting; dark cyan is Wealthily's own (stored as a dark mode too).
 const THEMES = [['system', 'Match my device'], ['light', 'Light'], ['dark', 'Dark'], ['cyan', 'Dark cyan']];
-const THEME_KEY = 'finadvizor:theme';
+const THEME_KEY = 'wealthily:theme';
 const themeBtn = document.getElementById('theme-toggle');
 const themeColor = document.querySelector('meta[name="theme-color"]');
 function currentTheme() {
@@ -70,6 +73,7 @@ themeBtn.addEventListener('click', () => {
 const GROUP_ICON = { cut: '↘', save: '◎', earn: '↗' };
 nav.replaceChildren(
   el('a', { href: '#/', 'data-route': '', class: 'nav-top' }, [el('span', { class: 'ico', 'aria-hidden': 'true' }, '⌂'), el('span', {}, 'Overview')]),
+  el('a', { href: '#/wealth', 'data-route': 'wealth', class: 'nav-top' }, [el('span', { class: 'ico', 'aria-hidden': 'true' }, '◈'), el('span', {}, 'Wealth Ally')]),
   el('a', { href: '#/data', 'data-route': 'data', class: 'nav-top' }, [el('span', { class: 'ico', 'aria-hidden': 'true' }, '▤'), el('span', {}, 'Your data')]),
   ...GROUPS.map((g) => el('details', { class: 'nav-group', open: true }, [
     el('summary', {}, [el('span', { class: 'ico', 'aria-hidden': 'true' }, GROUP_ICON[g.id]), el('span', {}, g.label)]),
@@ -91,6 +95,7 @@ function route() {
   if (byId[id]) showTool(byId[id]);
   else if (id === 'settings') showSettings();
   else if (id === 'data') showData();
+  else if (id === 'wealth') { current = new AbortController(); showWealth(main, current.signal); }
   else showHome();
   window.scrollTo({ top: 0 });
   main.focus({ preventScroll: true });
@@ -156,7 +161,7 @@ function moduleCard(it, compact = false) {
 }
 
 function showHome() {
-  document.title = 'FinAdvizor: your money, analysed six ways';
+  document.title = 'Wealthily: your money, analysed six ways';
   const f = profile.facts();
   const items = moduleItems();
   const listHost = el('div', { class: 'mod-list', 'aria-live': 'polite' });
@@ -201,6 +206,7 @@ function showHome() {
       ]),
     ]),
     exampleBanner(),
+    wealthTeaser(),
     el('section', { class: 'snapshot', 'aria-label': 'Snapshot' }, [
       el('div', { class: 'stats' }, [
         stat('Income', f.income ? `${money(f.income)}/mo` : '—', fromLabel[f.incomeFrom]),
@@ -237,7 +243,7 @@ function showHome() {
       el('li', {}, [el('strong', {}, 'Every module uses it. '), 'Spending, savings, debt, income and salary read the same numbers; EMIs, income sources and your salary are picked up from the statement.']),
       el('li', {}, [el('strong', {}, 'Fill the gaps, then ask Claude. '), 'Each module asks only for what it still needs, calculates on your device, and can build an expert prompt for Claude with your numbers.']),
     ]),
-    el('p', { class: 'muted small' }, 'Your data stays in this browser. It is only sent to Anthropic when you run a Claude analysis with your own key. FinAdvizor is for education and planning, not licensed financial advice.'),
+    el('p', { class: 'muted small' }, 'Your data stays in this browser. It is only sent to Anthropic when you run a Claude analysis with your own key. Wealthily is for education and planning, not licensed financial advice.'),
   ]);
   main.querySelector('.overview-head').after(how);
   draw();
@@ -245,7 +251,7 @@ function showHome() {
 
 // ---------- your data ----------
 function showData() {
-  document.title = 'Your data · FinAdvizor';
+  document.title = 'Your data · Wealthily';
   const spendingTool = byId.spending;
   const formHost = el('div');
   const summaryHost = el('div', { class: 'results', 'aria-live': 'polite' });
@@ -303,7 +309,7 @@ function showData() {
 
 // ---------- module page ----------
 function showTool(tool) {
-  document.title = `${tool.title} · FinAdvizor`;
+  document.title = `${tool.title} · Wealthily`;
   const getState = () => viewState(tool.id, profile.get(), profile.facts());
   const formHost = el('div');
   const resultsHost = el('div', { class: 'results', 'aria-live': 'polite' });
@@ -446,10 +452,10 @@ function makeClaudePanel(tool, getState) {
   });
   stopBtn.addEventListener('click', () => current?.abort());
   copyAnswerBtn.addEventListener('click', () => copyText(answerText, 'Answer copied'));
-  dlBtn.addEventListener('click', () => download(`finadvizor-${tool.id}.md`, answerText, 'text/markdown'));
+  dlBtn.addEventListener('click', () => download(`wealthily-${tool.id}.md`, answerText, 'text/markdown'));
 
   const node = card('Get a personalised plan from Claude', [
-    el('p', { class: 'muted' }, 'FinAdvizor turns your details into an expert prompt. Claude adds judgement the calculator can’t: your trade-offs, your country’s options, and a plan in plain words.'),
+    el('p', { class: 'muted' }, 'Wealthily turns your details into an expert prompt. Claude adds judgement the calculator can’t: your trade-offs, your country’s options, and a plan in plain words.'),
     el('details', { class: 'prompt-box' }, [el('summary', {}, 'See the prompt'), promptPre]),
     el('div', { class: 'btn-row' }, [runBtn, stopBtn, el('button', { type: 'button', class: 'btn ghost', onclick: () => copyText(prompt, 'Prompt copied') }, 'Copy prompt'), openLink]),
     keyNote,
@@ -465,7 +471,7 @@ function makeClaudePanel(tool, getState) {
 
 // ---------- settings ----------
 function showSettings() {
-  document.title = 'Settings · FinAdvizor';
+  document.title = 'Settings · Wealthily';
   const s = store.settings();
   const keyInput = el('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'sk-ant-…', value: store.apiKey() });
   const remember = el('input', { type: 'checkbox', checked: s.rememberKey, id: 'remember-key' });
@@ -499,12 +505,12 @@ function showSettings() {
         ]),
       ]),
       card('Your data', [
-        el('p', { class: 'muted small' }, 'Everything you enter is saved in this browser’s local storage. Nothing goes to a FinAdvizor server; there isn’t one.'),
+        el('p', { class: 'muted small' }, 'Everything you enter is saved in this browser’s local storage. Nothing goes to a Wealthily server; there isn’t one.'),
         el('div', { class: 'btn-row' }, [
-          el('button', { type: 'button', class: 'btn ghost', onclick: () => download(`finadvizor-backup-${new Date().toISOString().slice(0, 10)}.json`, store.exportAll(), 'application/json') }, 'Export backup'),
+          el('button', { type: 'button', class: 'btn ghost', onclick: () => download(`wealthily-backup-${new Date().toISOString().slice(0, 10)}.json`, store.exportAll(), 'application/json') }, 'Export backup'),
           el('button', { type: 'button', class: 'btn ghost', onclick: () => fileInput.click() }, 'Import backup'),
           fileInput,
-          el('button', { type: 'button', class: 'btn danger', onclick: () => { if (confirm('Erase all FinAdvizor data and your API key from this browser?')) { store.eraseAll(); profile.reload(); setCurrency('INR'); toast('All data erased'); showSettings(); } } }, 'Erase everything'),
+          el('button', { type: 'button', class: 'btn danger', onclick: () => { if (confirm('Erase all Wealthily data and your API key from this browser?')) { store.eraseAll(); profile.reload(); setCurrency('INR'); toast('All data erased'); showSettings(); } } }, 'Erase everything'),
         ]),
         el('p', { class: 'muted small' }, 'The backup file does not include your API key.'),
       ]),
@@ -512,4 +518,6 @@ function showSettings() {
   );
 }
 
+aaReturn();
+kiteReturn();
 route();
