@@ -83,7 +83,9 @@ jobs:
           path: dist/
 
   ios:
-    runs-on: macos-15
+    # The Intel image: in Dec 2026 jobs for the arm64 macOS runners were cancelled after waiting
+    # 15 minutes ("not acquired by Runner ... capacity constraints"). The unsigned IPA is the same.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
