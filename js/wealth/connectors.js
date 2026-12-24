@@ -20,6 +20,7 @@ export const SOURCES = {
   ecas: { label: 'NSDL/CDSL statement' },
   aa: { label: 'Account Aggregator' },
   kite: { label: 'Zerodha' },
+  ai: { label: 'Read by Claude' },
   coindcx: { label: 'CoinDCX' },
   coinswitch: { label: 'CoinSwitch' },
   wazirx: { label: 'WazirX' },

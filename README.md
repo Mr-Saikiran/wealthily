@@ -18,6 +18,9 @@ Wealth Ally (`#/wealth`) is the net-worth side of the app.
   - **NPS:** to age 60, with the 60% lump sum and the 40% annuity.
   - **FDs:** to the maturity date, compounded quarterly.
   - Rates start at PPF 7.1%, Sukanya Samriddhi 8.2% and EPF 8.25%, plus an assumed 10% for NPS. Each holding can use its own rate.
+- **Bank accounts** are picked from a list of India's major banks (public, private, small finance, payments banks, India Post and foreign banks, or *Other*) with a Savings or Current type; the name is made from those. FDs, PPF and Sukanya Samriddhi use the same bank picker.
+- **Loans and suggestions.** Each loan shows the months left and when it ends (from the statement, or worked out from balance, rate and EMI). The panel beside the list gives suggestions: interest paid each month, credit cards first, the order to pay extra (highest rate first), EMIs as a share of income, what a prepayment saves, idle cash above a 6-month buffer, and the home loan tax rules.
+- **Loan statements read by Claude.** *Upload statements* takes loan statements, repayment schedules, sanction letters, card statements or a credit report (PDF, also password-protected, photos and CSV). With your own Anthropic API key, Claude finds each loan with its balance, rate, EMI and months left, and adds 3–6 suggestions specific to those loans. You review and correct the figures before they are saved. Text PDFs are read on the device and sent as text; scans and photos are sent as they are. Files go straight from the device to Anthropic.
 - **Link to the analyses.** Loans you add here, with balances and rates, become the Debt Elimination list. Cash and bank balances become the current savings in the Automated Savings System.
 
 Holdings come from five places:
@@ -122,6 +125,9 @@ js/wealth/connectors.js  CAS / e-CAS import and review, price refresh, the conne
 js/wealth/aa.js       Account Aggregator consent and fetch (talks to the techswitch.in gateway)
 js/wealth/crypto.js   CoinDCX, CoinSwitch and WazirX: request signing on the device
 js/wealth/kite.js     Zerodha Kite Connect: login, checksum on the device, holdings
+js/wealth/loans.js    loan statements read by Claude, the review table, the suggestions panel
+js/engines/loans.js   months left, interest, prepayment savings, rule-based suggestions, merging (unit-tested)
+js/engines/banks.js   India's major banks and lenders for the pickers
 js/engines/wealth.js  net worth, asset classes, projections for PPF/SSY/EPF/NPS/FD, checks, merging (unit-tested)
 js/engines/holdings-import.js  reads CAMS/KFintech CAS and NSDL/CDSL e-CAS text into holdings (unit-tested)
 js/ai.js              Claude call: streaming, adaptive thinking, refusal fallback, friendly errors

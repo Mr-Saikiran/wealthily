@@ -6,6 +6,8 @@ import * as store from '../store.js';
 import * as profile from '../profile.js';
 import { TYPES, TYPE_ORDER, DEBTS, RATES, summary, project, checks, newId, fundClass } from '../engines/wealth.js';
 import { connectorsPanel, refreshPrices, SOURCES } from './connectors.js';
+import { BANK_GROUPS, BANKS, matchBank, shortBank } from '../engines/banks.js';
+import { advicePanel, importLoans, lenderList, tenure, tenureLabel } from './loans.js';
 
 export const wealth = () => store.getWealth();
 export function saveWealth(next) {
@@ -67,9 +69,13 @@ function onboarding(rebuild) {
   return el('section', { class: 'wealth-start' }, [
     el('h2', {}, 'Add what you have'),
     el('p', { class: 'muted' }, 'Pick a kind of holding to add it by hand, or connect and import below. Government schemes like PPF, Sukanya Samriddhi and EPF show what they will be worth at maturity.'),
-    el('div', { class: 'type-tiles' }, TYPE_ORDER.map((t) => el('button', { type: 'button', class: 'type-tile', onclick: () => editHolding({ type: t }, rebuild) }, [
-      el('strong', {}, TYPES[t].label), el('span', { class: 'muted small' }, TYPES[t].hint),
-    ]))),
+    el('div', { class: 'type-tiles' }, [
+      ...TYPE_ORDER.map((t) => el('button', { type: 'button', class: 'type-tile', onclick: () => editHolding({ type: t }, rebuild) }, [
+        el('strong', {}, TYPES[t].label), el('span', { class: 'muted small' }, TYPES[t].hint),
+      ])),
+      el('button', { type: 'button', class: 'type-tile', onclick: () => editDebt(null, rebuild) }, [el('strong', {}, 'Loan or card'), el('span', { class: 'muted small' }, 'Home, car, personal, education or gold loan, credit card')]),
+      el('button', { type: 'button', class: 'type-tile accent', onclick: () => importLoans(rebuild) }, [el('strong', {}, 'Loan statements, read by AI'), el('span', { class: 'muted small' }, 'Upload statements; Claude fills in each loan with its rate and months left, and suggests what to pay off first')]),
+    ]),
   ]);
 }
 
@@ -152,16 +158,36 @@ function holdingRow(h, rebuild) {
 const fmtUnits = (u) => (+u >= 100 ? (+u).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : (+u).toLocaleString('en-IN', { maximumFractionDigits: 4 }));
 
 function debtsList(w, rebuild) {
-  return el('section', { class: 'wealth-section' }, [
-    el('div', { class: 'row-between' }, [el('h2', {}, `Loans & cards (${w.debts.length})`), el('button', { type: 'button', class: 'btn small ghost', onclick: () => editDebt(null, rebuild) }, '+ Add')]),
-    w.debts.length ? el('ul', { class: 'holdings' }, w.debts.map((d) => el('li', { class: 'holding' }, [
-      el('button', { type: 'button', class: 'holding-main', onclick: () => editDebt(d, rebuild) }, [
-        el('span', { class: 'h-name' }, d.name || DEBTS[d.kind]?.label || 'Loan'),
-        el('span', { class: 'h-sub muted small' }, [DEBTS[d.kind]?.label, d.lender, d.rate ? `${d.rate}% a year` : null, +d.emi ? `${money(+d.emi)}/mo` : null].filter(Boolean).join(' · ')),
+  const owed = w.debts.reduce((t, d) => t + (+d.balance || 0), 0);
+  return el('section', { class: 'wealth-section', id: 'loans' }, [
+    el('div', { class: 'row-between' }, [
+      el('h2', {}, `Loans & cards (${w.debts.length})`),
+      el('span', { class: 'row-gap' }, [
+        el('button', { type: 'button', class: 'btn small ghost', onclick: () => importLoans(rebuild) }, 'Upload statements'),
+        el('button', { type: 'button', class: 'btn small ghost', onclick: () => editDebt(null, rebuild) }, '+ Add'),
       ]),
-      el('span', { class: 'h-value' }, el('strong', { class: 'neg' }, `−${money(+d.balance || 0)}`)),
-      el('span', { class: 'h-meta muted small' }, [el('span', { class: 'chip' }, SOURCES[d.source]?.label || 'Added by you'), d.asOf ? el('span', {}, `Updated ${dateLabel(d.asOf)}`) : null]),
-    ]))) : el('p', { class: 'muted' }, 'No loans added. Loans you add here are used by the Debt Elimination module and count against your net worth.'),
+    ]),
+    el('div', { class: 'loans-layout' }, [
+      el('div', { class: 'loans-main' }, w.debts.length ? [
+        el('ul', { class: 'holdings' }, [...w.debts].sort((a, b) => (+b.balance || 0) - (+a.balance || 0)).map((d) => {
+          const t = tenure(d);
+          return el('li', { class: 'holding' }, [
+            el('button', { type: 'button', class: 'holding-main', onclick: () => editDebt(d, rebuild) }, [
+              el('span', { class: 'h-name' }, d.name || DEBTS[d.kind]?.label || 'Loan'),
+              el('span', { class: 'h-sub muted small' }, [DEBTS[d.kind]?.label, d.lender, d.account ? `••${d.account}` : null, d.rate !== '' && d.rate != null ? `${d.rate}% a year` : null, +d.emi ? `${money(+d.emi)}/mo` : null].filter(Boolean).join(' · ')),
+              t ? el('span', { class: `h-sub small ${Number.isFinite(t.months) ? 'muted' : 'neg'}` }, `${tenureLabel(t)}${t.stated ? '' : ' (worked out)'}`) : null,
+            ]),
+            el('span', { class: 'h-value' }, el('strong', { class: 'neg' }, `−${money(+d.balance || 0)}`)),
+            el('span', { class: 'h-meta muted small' }, [el('span', { class: 'chip' }, SOURCES[d.source]?.label || 'Added by you'), d.asOf ? el('span', {}, `Updated ${dateLabel(d.asOf)}`) : null]),
+          ]);
+        })),
+        el('p', { class: 'muted small' }, `${money(owed)} owed in all. These loans feed the Debt Elimination module.`),
+      ] : [
+        el('p', { class: 'muted' }, 'No loans added. Add one by hand, or upload your loan statements and Claude fills in each loan with its balance, interest rate, EMI and months left.'),
+        el('button', { type: 'button', class: 'btn', onclick: () => importLoans(rebuild) }, 'Upload loan statements'),
+      ]),
+      advicePanel(w, rebuild),
+    ]),
   ]);
 }
 
@@ -186,8 +212,37 @@ function sheet(title, fields, { onSave, onDelete, note }) {
   return dialog;
 }
 
+/** A dropdown of India's major banks, grouped, with "Other" opening a text box. */
+function bankPicker(value, onChange, { label = 'Bank' } = {}) {
+  const known = BANKS.includes(value) ? value : matchBank(value);
+  const s = el('select', { 'aria-label': label }, [
+    el('option', { value: '' }, 'Choose a bank'),
+    ...BANK_GROUPS.map(([g, names]) => el('optgroup', { label: g }, names.map((n) => el('option', { value: n }, n)))),
+    el('option', { value: '__other' }, 'Other…'),
+  ]);
+  const other = el('input', { type: 'text', placeholder: 'Bank name', 'aria-label': 'Bank name', autocomplete: 'off' });
+  s.value = known || (value ? '__other' : '');
+  other.value = known ? '' : value || '';
+  other.hidden = s.value !== '__other';
+  s.addEventListener('change', () => {
+    other.hidden = s.value !== '__other';
+    if (!other.hidden) other.focus();
+    onChange(s.value === '__other' ? other.value.trim() : s.value);
+  });
+  other.addEventListener('input', () => onChange(other.value.trim()));
+  const wrap = el('div', { class: 'bank-picker' }, [s, other]);
+  wrap.input = s;
+  if (known && known !== value) queueMicrotask(() => onChange(known));
+  return wrap;
+}
+
+const ACCOUNT_KINDS = [['savings', 'Savings'], ['current', 'Current']];
+const OLD_KINDS = { salary: 'Salary', nre: 'NRE / NRO' };
+/** "HDFC Bank savings ••4321" */
+const bankName = (h) => `${shortBank(h.institution) || 'Bank'} ${h.details?.kind === 'current' ? 'current' : 'savings'}${/\d{4}$/.test(h.account || '') ? ` ••${String(h.account).slice(-4)}` : ''}`;
+
 const DETAIL_FIELDS = {
-  bank: (d, set) => [field('Account type', select(d.kind || 'savings', [['savings', 'Savings'], ['current', 'Current'], ['salary', 'Salary'], ['nre', 'NRE / NRO']], (v) => set({ kind: v })))],
+  bank: (d, set) => [field('Account type', select(d.kind || 'savings', [...ACCOUNT_KINDS, ...(OLD_KINDS[d.kind] ? [[d.kind, OLD_KINDS[d.kind]]] : [])], (v) => set({ kind: v })))],
   fd: (d, set) => [
     field('Interest rate (% a year)', numberInput(d.rate ?? '', (v) => set({ rate: v }), { step: 0.05, placeholder: String(RATES.fd) })),
     field('Matures on', dateInput(d.maturesOn, (v) => set({ maturesOn: v }))),
@@ -219,7 +274,8 @@ const DETAIL_FIELDS = {
   gold: (d, set) => [field('Grams', numberInput(d.grams ?? '', (v) => set({ grams: v }), { step: 0.01 }))],
 };
 const WITH_UNITS = new Set(['mf', 'stock', 'crypto', 'bond']);
-const NAME_LABEL = { bank: 'Name (e.g. HDFC savings)', cash: 'Name (e.g. Emergency fund at home)', mf: 'Scheme name', stock: 'Company or ETF', crypto: 'Coin (e.g. BTC)', ssy: 'Account name (e.g. Anaya’s SSY)', property: 'Property', epf: 'Name (e.g. EPF at current employer)', nps: 'Name (e.g. NPS Tier I)' };
+const NAME_LABEL = { cash: 'Name (e.g. Emergency fund at home)', mf: 'Scheme name', stock: 'Company or ETF', crypto: 'Coin (e.g. BTC)', ssy: 'Account name (e.g. Anaya’s SSY)', property: 'Property', epf: 'Name (e.g. EPF at current employer)', nps: 'Name (e.g. NPS Tier I)' };
+const PICK_BANK = new Set(['bank', 'fd', 'ppf', 'ssy']);
 const INST_LABEL = { bank: 'Bank', fd: 'Bank or post office', mf: 'Fund house (AMC)', stock: 'Broker or depository', nps: 'Pension fund manager', epf: 'Employer', ppf: 'Bank or post office', ssy: 'Bank or post office', crypto: 'Exchange or wallet' };
 const ACC_LABEL = { bank: 'Account (last 4 digits)', mf: 'Folio', nps: 'PRAN', epf: 'UAN or member ID', ppf: 'Account number', ssy: 'Account number', stock: 'Demat / client ID' };
 
@@ -239,8 +295,11 @@ export function editHolding(h, rebuild) {
     const t = draft.type;
     host.replaceChildren(...[
       isNew ? field('Kind', select(t, TYPE_ORDER.map((k) => [k, TYPES[k].label]), (v) => { draft.type = v; fill(); }), TYPES[t].hint) : null,
-      field(NAME_LABEL[t] || 'Name', textInput(draft.name, (v) => { draft.name = v; })),
-      INST_LABEL[t] ? field(INST_LABEL[t], textInput(draft.institution, (v) => { draft.institution = v; })) : null,
+      t === 'bank' ? null : field(NAME_LABEL[t] || 'Name', textInput(draft.name, (v) => { draft.name = v; })),
+      INST_LABEL[t] ? field(INST_LABEL[t], PICK_BANK.has(t)
+        ? bankPicker(draft.institution || (t === 'bank' ? draft.name : ''), (v) => { draft.institution = v; })
+        : textInput(draft.institution, (v) => { draft.institution = v; })) : null,
+      t === 'bank' ? DETAIL_FIELDS.bank(draft.details, setDetail)[0] : null,
       ACC_LABEL[t] ? field(ACC_LABEL[t], textInput(draft.account, (v) => { draft.account = v; })) : null,
       WITH_UNITS.has(t) ? el('div', { class: 'two-col' }, [
         field(t === 'crypto' ? 'Quantity' : 'Units', numberInput(draft.units, (v) => { draft.units = v; syncValue(); }, { step: 'any' })),
@@ -248,7 +307,7 @@ export function editHolding(h, rebuild) {
       ]) : null,
       field(t === 'bank' ? 'Balance' : t === 'property' ? 'What it would sell for today' : 'Value today', valueField),
       ['bank', 'cash'].includes(t) ? null : field(t === 'fd' ? 'Amount deposited' : 'Amount you put in (optional)', moneyInput(draft.invested, (n) => { draft.invested = n; }), 'Used to show your gain.'),
-      ...(DETAIL_FIELDS[t]?.(draft.details, setDetail, draft) || []),
+      ...(t === 'bank' ? [] : DETAIL_FIELDS[t]?.(draft.details, setDetail, draft) || []),
       el('label', { class: 'check' }, [el('input', { type: 'checkbox', checked: !!draft.hidden, onchange: (e) => { draft.hidden = e.target.checked; } }), ' Don’t count this in my net worth']),
     ].filter(Boolean));
   }
@@ -256,6 +315,11 @@ export function editHolding(h, rebuild) {
   sheet(isNew ? 'Add a holding' : `Edit ${TYPES[draft.type].label.toLowerCase()}`, [host], {
     note: !isNew && draft.source && draft.source !== 'manual' ? `From ${SOURCES[draft.source]?.label || draft.source}. Your edits are kept until the next refresh from there replaces the value.` : null,
     onSave: () => {
+      if (draft.type === 'bank') {
+        if (!draft.institution) { toast('Choose the bank'); return false; }
+        draft.details.kind ||= 'savings';
+        draft.name = bankName(draft);
+      }
       if (!(+draft.value > 0) && !confirm('The value is 0. Save anyway?')) return false;
       const w = structuredClone(wealth());
       if (draft.type === 'crypto' && !draft.details.symbol && /^[A-Za-z0-9]{2,10}$/.test(draft.name.trim())) draft.details.symbol = draft.name.trim().toUpperCase();
@@ -277,23 +341,40 @@ export function editHolding(h, rebuild) {
 
 export function editDebt(d, rebuild) {
   const isNew = !d?.id;
-  const draft = { kind: 'home', name: '', lender: '', balance: 0, rate: '', emi: 0, ...structuredClone(d || {}) };
+  const draft = { kind: 'home', name: '', lender: '', account: '', balance: 0, rate: '', emi: 0, months: '', ...structuredClone(d || {}) };
   const host = el('div', { class: 'sheet-fields' });
-  const fill = () => host.replaceChildren(...[
-    field('Kind', select(draft.kind, Object.entries(DEBTS).map(([k, v]) => [k, v.label]), (v) => { draft.kind = v; fill(); })),
-    field('Name', textInput(draft.name, (v) => { draft.name = v; }, { placeholder: DEBTS[draft.kind].label })),
-    field('Lender', textInput(draft.lender, (v) => { draft.lender = v; })),
-    field(draft.kind === 'card' ? 'Amount due' : 'Outstanding balance', moneyInput(draft.balance, (n) => { draft.balance = n; })),
-    el('div', { class: 'two-col' }, [
-      field('Interest (% a year)', numberInput(draft.rate, (v) => { draft.rate = v; }, { step: 0.05, placeholder: String(DEBTS[draft.kind].rate) })),
-      field(draft.kind === 'card' ? 'Minimum due' : 'EMI per month', moneyInput(draft.emi, (n) => { draft.emi = n; })),
-    ]),
-  ]);
+  const worked = el('p', { class: 'hint', 'aria-live': 'polite' });
+  const showTenure = () => {
+    const t = draft.kind === 'card' ? null : tenure({ ...draft, months: '' });
+    worked.textContent = !(+draft.months > 0) && t ? `From the balance, rate and EMI: ${tenureLabel(t)}.` : '';
+  };
+  const lender = textInput(draft.lender, (v) => { draft.lender = v; }, { placeholder: 'e.g. SBI, Bajaj Finance' });
+  lender.setAttribute('list', 'lenders');
+  const fill = () => {
+    host.replaceChildren(...[
+      field('Kind', select(draft.kind, Object.entries(DEBTS).map(([k, v]) => [k, v.label]), (v) => { draft.kind = v; fill(); })),
+      field('Lender', lender),
+      lenderList(),
+      el('div', { class: 'two-col' }, [
+        field('Name (optional)', textInput(draft.name, (v) => { draft.name = v; }, { placeholder: DEBTS[draft.kind].label })),
+        field(draft.kind === 'card' ? 'Card (last 4 digits)' : 'Loan account (last 4)', textInput(draft.account, (v) => { draft.account = v.replace(/\s/g, '').slice(-4); })),
+      ]),
+      field(draft.kind === 'card' ? 'Amount due' : 'Outstanding balance', moneyInput(draft.balance, (n) => { draft.balance = n; showTenure(); })),
+      el('div', { class: 'two-col' }, [
+        field('Interest (% a year)', numberInput(draft.rate, (v) => { draft.rate = v; showTenure(); }, { step: 0.05, placeholder: String(DEBTS[draft.kind].rate) })),
+        field(draft.kind === 'card' ? 'Minimum due' : 'EMI per month', moneyInput(draft.emi, (n) => { draft.emi = n; showTenure(); })),
+      ]),
+      draft.kind === 'card' ? null : field('Months left', numberInput(draft.months, (v) => { draft.months = v; showTenure(); }, { step: 1, placeholder: 'from your statement' }), 'Leave blank to work it out from the balance, rate and EMI.'),
+      draft.kind === 'card' ? null : worked,
+    ].filter(Boolean));
+    showTenure();
+  };
   fill();
   sheet(isNew ? 'Add a loan' : 'Edit loan', [host], {
     onSave: () => {
       const w = structuredClone(wealth());
-      const item = { ...draft, balance: +draft.balance || 0, emi: +draft.emi || 0, rate: draft.rate === '' ? '' : +draft.rate, asOf: today() };
+      const item = { ...draft, balance: +draft.balance || 0, emi: +draft.emi || 0, rate: draft.rate === '' ? '' : +draft.rate, months: +draft.months > 0 ? Math.round(+draft.months) : '', asOf: today() };
+      if (d && item.months !== (d.months ?? '')) delete item.endsOn; // a changed tenure replaces the statement's end date
       if (isNew) w.debts.push({ ...item, id: newId(), source: 'manual' });
       else w.debts = w.debts.map((x) => (x.id === item.id ? item : x));
       saveWealth(w);

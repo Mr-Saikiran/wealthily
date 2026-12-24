@@ -586,3 +586,33 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / 0.5); }
 @media (max-width: 640px) {
   dialog.sheet { inset: 0; margin: 0; width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top); }
 }
+
+/* Loans: list on the left, suggestions on the right */
+.loans-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+.loans-main > .btn { margin-top: 4px; }
+.loan-advice { position: sticky; top: 76px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); padding: 16px 18px; display: grid; gap: 12px; }
+.loan-advice h3 { margin: 0; font-size: 1.05rem; }
+.loan-advice h4 { margin: 4px 0 0; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); font-size: 0.75rem; }
+.loan-advice p { margin: 0; }
+.advice-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+ol.advice-list { counter-reset: tip; }
+.advice-list > li { padding: 10px 12px; border-radius: 10px; background: var(--bg); border-left: 3px solid var(--rule-strong); display: grid; gap: 4px; }
+ol.advice-list > li { border-left-color: var(--accent); }
+.advice-list > li.tone-serious { border-left-color: var(--serious-mark, var(--serious)); }
+.advice-list > li.tone-warning { border-left-color: var(--warning-mark); }
+.advice-list > li.tone-good { border-left-color: var(--good); }
+.advice-list li ol { margin: 2px 0 0; padding-left: 18px; }
+.advice-list .chip { justify-self: start; cursor: default; font-size: 0.75rem; padding: 2px 8px; }
+.chip.good { border-color: var(--good); color: var(--good); }
+.loan-advice .row-gap, .wealth-section .row-between .row-gap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.type-tile.accent { border-color: var(--accent); background: var(--accent-soft); }
+.bank-picker { display: grid; gap: 8px; }
+.bank-picker input[hidden] { display: none; }
+.drop { display: grid; gap: 6px; padding: 18px; border: 1.5px dashed var(--rule-strong); border-radius: 12px; cursor: pointer; text-align: center; justify-items: center; }
+.drop:hover { border-color: var(--accent); }
+.drop input[type="file"] { max-width: 100%; }
+.file-list { margin: 0; padding-left: 18px; }
+@media (max-width: 900px) {
+  .loans-layout { grid-template-columns: minmax(0, 1fr); }
+  .loan-advice { position: static; }
+}

@@ -16,10 +16,11 @@ let sdkPromise = null;
 const loadSdk = () => (sdkPromise ??= import('./vendor/anthropic-sdk.js'));
 
 /**
- * Streams Claude's answer for `prompt`. Calls onText(fullTextSoFar) as text arrives.
+ * Streams Claude's answer for `prompt` (text, or content blocks such as PDFs and images).
+ * `system` replaces the app's own system prompt. Calls onText(fullTextSoFar) as text arrives.
  * Resolves to { text, model, stopReason, usage }; throws an Error with a user-facing message.
  */
-export async function ask({ apiKey, model = 'claude-opus-5-5', effort = 'medium', prompt, onText, signal }) {
+export async function ask({ apiKey, model = 'claude-opus-5-5', effort = 'medium', prompt, system, onText, signal }) {
   if (!apiKey) throw new Error('Add your Anthropic API key in Settings to run this here.');
   const sdk = await loadSdk();
   const client = new sdk.default({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
@@ -27,7 +28,7 @@ export async function ask({ apiKey, model = 'claude-opus-5-5', effort = 'medium'
   const params = {
     model,
     max_tokens: 32000,
-    system: systemPrompt(),
+    system: system || systemPrompt(),
     messages: [{ role: 'user', content: prompt }],
     thinking: { type: 'adaptive' },
     output_config: { effort },
