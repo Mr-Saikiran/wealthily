@@ -203,3 +203,14 @@ test('gold and silver ETFs count as gold', async () => {
   assert.deepEqual(split({ type: 'stock', name: 'Nippon India Silver ETF', value: 50 }), { gold: 50 });
   assert.deepEqual(split({ type: 'stock', name: 'NIFTYBEES', value: 70 }), { equity: 70 });
 });
+
+test('Zerodha Coin mutual funds', async () => {
+  const { kiteMfHoldings } = await import('../js/wealth/kite.js');
+  const h = kiteMfHoldings([
+    { folio: '123456/78', fund: 'Parag Parikh Flexi Cap Fund - Direct Plan', tradingsymbol: 'INF879O01027', average_price: 70, last_price: 96.3245, last_price_date: '2026-12-23', quantity: 500.123 },
+    { folio: '9', fund: 'Redeemed fund', tradingsymbol: 'INF000000000', average_price: 10, last_price: 12, quantity: 0 },
+  ], '2026-12-24');
+  assert.equal(h.length, 1);
+  assert.deepEqual([h[0].type, h[0].isin, h[0].account, h[0].asOf, h[0].value, h[0].invested, h[0].key],
+    ['mf', 'INF879O01027', '123456/78', '2026-12-23', 48174.1, 35008.61, 'kite|mf|INF879O01027|123456/78']);
+});

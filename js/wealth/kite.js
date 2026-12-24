@@ -1,9 +1,9 @@
-// Zerodha Kite Connect: shares, ETFs and SGBs held with Zerodha, priced live.
+// Zerodha Kite Connect: shares, ETFs and SGBs held with Zerodha, and mutual funds bought on Coin, priced live.
 // Kite Connect's "Personal" app is free. You create one at developers.kite.trade with the redirect URL
 // https://techswitch.in/wealthily/?kite-return, paste its API key and secret here once, and log in to
 // Zerodha. Kite sends you back with a one-time request token; this device works out the checksum
 // SHA-256(api_key + request_token + api_secret) itself, so the secret never leaves it. techswitch.in's
-// relay only forwards the token exchange and the read-only holdings call, because Kite allows neither
+// relay only forwards the token exchange and the read-only holdings calls (shares and mutual funds), because Kite allows neither
 // from a web page directly. The access token lasts until 6 am the next day and is kept on this device.
 import { el, toast } from '../ui.js';
 import * as store from '../store.js';
@@ -62,16 +62,45 @@ async function relay(id, body) {
   return data.data;
 }
 
+/** Kite's mutual fund holdings (bought on Coin) → Wealth Ally holdings. */
+export function kiteMfHoldings(rows, today = new Date().toISOString().slice(0, 10)) {
+  return (rows || []).map((r) => {
+    const units = (+r.quantity || 0);
+    const price = +r.last_price || 0;
+    const isin = String(r.tradingsymbol || r.isin || '');
+    const date = /^\d{4}-\d{2}-\d{2}/.test(String(r.last_price_date || '')) ? String(r.last_price_date).slice(0, 10) : today;
+    return {
+      type: 'mf', name: String(r.fund || isin).trim(), isin: /^INF[A-Z0-9]{9}$/.test(isin) ? isin : undefined, units, price,
+      value: Math.round(units * price * 100) / 100,
+      invested: Math.round(units * (+r.average_price || 0) * 100) / 100,
+      institution: 'Zerodha Coin', account: r.folio || '', asOf: date,
+      key: `kite|mf|${isin}|${r.folio || ''}`,
+    };
+  }).filter((h) => h.units > 0 && h.value > 0);
+}
+
+const isMf = (h) => String(h.key || '').startsWith('kite|mf|');
+
 async function sync(k) {
-  const rows = await relay('kite-holdings', { headers: { 'X-Kite-Version': '3', Authorization: `token ${k.apiKey}:${k.accessToken}` } });
-  const holdings = kiteHoldings(rows);
+  const auth = { headers: { 'X-Kite-Version': '3', Authorization: `token ${k.apiKey}:${k.accessToken}` } };
+  const [eq, mf] = await Promise.allSettled([relay('kite-holdings', auth), relay('kite-mf-holdings', auth)]);
+  // An expired login fails both: send it up so the card logs in again.
+  const auth403 = [eq, mf].find((x) => x.status === 'rejected' && x.reason?.status === 403);
+  if (auth403 || (eq.status === 'rejected' && mf.status === 'rejected')) throw (auth403 || eq).reason;
   const w = structuredClone(store.getWealth());
   w.holdings = w.holdings || [];
+  const mine = w.holdings.filter((h) => h.source === 'kite');
+  // If one of the two calls failed, keep what that part had so it isn't marked as sold.
+  const shares = eq.status === 'fulfilled' ? kiteHoldings(eq.value) : mine.filter((h) => !isMf(h) && !h.gone);
+  const funds = mf.status === 'fulfilled' ? kiteMfHoldings(mf.value) : mine.filter((h) => isMf(h) && !h.gone);
+  const holdings = [...shares, ...funds];
   const r = merge(w.holdings, holdings, 'kite');
   w.holdings = r.holdings;
   w.connections = { ...w.connections, kite: { at: new Date().toISOString(), count: holdings.length } };
   store.saveWealth(w);
-  toast(`Zerodha: ${holdings.length} holding${holdings.length === 1 ? '' : 's'} (${r.added} new, ${r.updated} updated)`);
+  const parts = [`${shares.length} share${shares.length === 1 ? '' : 's'} & ETF${shares.length === 1 ? '' : 's'}`, `${funds.length} mutual fund${funds.length === 1 ? '' : 's'}`];
+  const failed = eq.status === 'rejected' ? 'shares' : mf.status === 'rejected' ? 'mutual funds' : '';
+  toast(`Zerodha: ${parts.join(', ')} (${r.added} new, ${r.updated} updated)${failed ? `. Couldn’t fetch ${failed} this time: ${(eq.status === 'rejected' ? eq : mf).reason.message}` : ''}`);
 }
 
 const rerender = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -134,8 +163,8 @@ export function kiteCard(ctx) {
 
   const native = isNative();
   return el('section', { class: 'connector' }, [
-    el('h3', {}, 'Stocks & ETFs with Zerodha (Kite Connect)'),
-    el('p', { class: 'muted small' }, 'Live holdings, average cost and last price from your Zerodha demat. Kite Connect’s Personal plan is free. The API secret stays on this device; techswitch.in only forwards the login exchange and the read-only holdings call. For other brokers, import the NSDL/CDSL e-CAS above.'),
+    el('h3', {}, 'Stocks, ETFs & mutual funds with Zerodha (Kite Connect)'),
+    el('p', { class: 'muted small' }, 'Shares, ETFs and SGBs in your Zerodha demat, and mutual funds bought on Coin, with average cost and latest price. Kite Connect’s Personal plan is free. The API secret stays on this device; techswitch.in only forwards the login exchange and the read-only holdings calls. For other brokers, import the NSDL/CDSL e-CAS above.'),
     native
       ? el('p', { class: 'callout small' }, 'Zerodha sends you back to a web page after login, so connect it at techswitch.in/wealthily in a browser. A backup from there brings the holdings into this app.')
       : null,
