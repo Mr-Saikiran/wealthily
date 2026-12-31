@@ -3,7 +3,7 @@
 //    techswitch.in's FIU gateway when it is set up (see aa.js)
 //  - CAMS / KFintech CAS and NSDL / CDSL e-CAS PDFs, read on this device
 //  - crypto exchanges (CoinDCX, CoinSwitch, WazirX) with read-only API keys (see crypto.js)
-//  - live prices: mutual fund NAVs from AMFI, crypto prices from CoinDCX
+//  - live prices: mutual fund NAVs from AMFI, crypto prices from CoinDCX or WazirX
 import { el, toast } from '../ui.js';
 import { money } from '../format.js';
 import { pdfLines } from '../importer.js';
@@ -27,7 +27,7 @@ export const SOURCES = {
 };
 
 /** The API on techswitch.in (the phone apps call it by full address). */
-export const apiBase = () => (isNative() ? 'https://techswitch.in/wealthily/api/' : new URL('api/', new URL('./', location.href)).href);
+export const apiBase = () => (isNative() ? 'https://wealthily.techswitch.in/api/' : new URL('api/', new URL('./', location.href)).href);
 
 export async function api(path, { method = 'GET', body, timeout = 30000 } = {}) {
   const ctrl = new AbortController();
@@ -171,15 +171,19 @@ export function reviewHoldings(ctx, read, source, fileName) {
   dialog.showModal();
 }
 
-/** Latest NAVs for mutual funds (by ISIN, from AMFI) and prices for crypto (from CoinDCX). */
+/** Latest NAVs for mutual funds (by ISIN, from AMFI) and prices for crypto. One failing doesn't hold up the other. */
 export async function refreshPrices(w, save) {
   const funds = w.holdings.filter((h) => h.isin && (h.type === 'mf' || h.isin.startsWith('INF')) && +h.units > 0);
   const coins = w.holdings.filter((h) => h.type === 'crypto' && +h.units > 0 && h.details?.symbol);
   if (!funds.length && !coins.length) return { updated: 0, message: 'Prices refresh for mutual funds with an ISIN and for crypto with a coin symbol.' };
-  const [navs, crypto] = await Promise.all([
+  const [a, b] = await Promise.allSettled([
     funds.length ? api(`nav?isin=${encodeURIComponent([...new Set(funds.map((h) => h.isin))].join(','))}`) : { navs: {} },
     coins.length ? api('crypto-prices') : { prices: {} },
   ]);
+  const bad = [a, b].filter((r) => r.status === 'rejected');
+  if (bad.length === (funds.length ? 1 : 0) + (coins.length ? 1 : 0)) throw bad[0].reason;
+  const navs = a.value || { navs: {} };
+  const crypto = b.value || { prices: {} };
   const next = structuredClone(w);
   let updated = 0;
   let failed = 0;
@@ -200,5 +204,5 @@ export async function refreshPrices(w, save) {
     }
   }
   save(next);
-  return { updated, failed };
+  return { updated, failed, problem: bad[0] ? `${a.status === 'rejected' ? 'Fund' : 'Crypto'} prices didn’t come through: ${bad[0].reason.message}` : '' };
 }

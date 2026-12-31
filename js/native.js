@@ -46,3 +46,12 @@ export function initNative() {
     openExternal(a.href).then((ok) => { if (!ok) window.open(a.href, '_blank'); });
   });
 }
+
+// Requests made by the phone itself, which other sites' CORS rules don't limit.
+export const canFetch = () => hasPlugin('CapacitorHttp');
+export async function nativeFetch({ url, method = 'GET', headers = {}, data }) {
+  const res = await call('CapacitorHttp', 'request', { url, method, headers, data, responseType: 'json', disableRedirects: true });
+  let body = res.data;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
+  return { status: res.status, data: body, message: body?.message || body?.error };
+}

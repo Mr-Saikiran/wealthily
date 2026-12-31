@@ -1,6 +1,6 @@
 // Zerodha Kite Connect: shares, ETFs and SGBs held with Zerodha, and mutual funds bought on Coin, priced live.
 // Kite Connect's "Personal" app is free. You create one at developers.kite.trade with the redirect URL
-// https://techswitch.in/wealthily/?kite-return, paste its API key and secret here once, and log in to
+// https://wealthily.techswitch.in/?kite-return (the older techswitch.in/wealthily one forwards there), paste its API key and secret here once, and log in to
 // Zerodha. Kite sends you back with a one-time request token; this device works out the checksum
 // SHA-256(api_key + request_token + api_secret) itself, so the secret never leaves it. techswitch.in's
 // relay only forwards the token exchange and the read-only holdings calls (shares and mutual funds), because Kite allows neither
@@ -12,15 +12,13 @@ import { api } from './connectors.js';
 import { merge } from '../engines/wealth.js';
 import { typeOf } from '../engines/holdings-import.js';
 
-export const KITE_REDIRECT = 'https://techswitch.in/wealthily/?kite-return';
+export const KITE_REDIRECT = 'https://wealthily.techswitch.in/?kite-return';
 const enc = new TextEncoder();
 const sha256 = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 const keys = () => store.connectorKeys().kite || {};
-const setKeys = (patch, remember = true) => {
-  const all = store.connectorKeys();
-  const next = { ...(all.kite || {}), ...patch };
-  store.setConnectorKeys({ ...all, kite: next }, remember);
+const setKeys = (patch, remember) => {
+  store.setConnectorKey('kite', { ...keys(), ...patch }, remember);
 };
 
 /** A Kite access token expires at 6 am IST the day after it was issued. */
@@ -125,7 +123,8 @@ export async function handleReturn() {
   rerender();
 }
 
-function login(apiKey) {
+async function login(apiKey) {
+  await store.flush(); // the keys must be saved before the page goes
   location.assign(`https://kite.zerodha.com/connect/login?v=3&api_key=${encodeURIComponent(apiKey)}`);
 }
 
@@ -166,19 +165,19 @@ export function kiteCard(ctx) {
     el('h3', {}, 'Stocks, ETFs & mutual funds with Zerodha (Kite Connect)'),
     el('p', { class: 'muted small' }, 'Shares, ETFs and SGBs in your Zerodha demat, and mutual funds bought on Coin, with average cost and latest price. Kite Connect’s Personal plan is free. The API secret stays on this device; techswitch.in only forwards the login exchange and the read-only holdings calls. For other brokers, import the NSDL/CDSL e-CAS above.'),
     native
-      ? el('p', { class: 'callout small' }, 'Zerodha sends you back to a web page after login, so connect it at techswitch.in/wealthily in a browser. A backup from there brings the holdings into this app.')
+      ? el('p', { class: 'callout small' }, 'Zerodha sends you back to a web page after login, so connect it at wealthily.techswitch.in in a browser. A backup from there brings the holdings into this app.')
       : null,
     k.apiKey && !native ? el('div', { class: 'status-line small' }, [
       el('span', { class: 'chip' }, k.user ? `Zerodha ${k.user}` : 'Zerodha'),
       conn?.at ? el('span', { class: 'muted' }, `updated ${new Date(conn.at).toLocaleString('en-IN')}`) : null,
       el('button', { type: 'button', class: 'btn small', onclick: refresh }, tokenValid(k) ? 'Refresh' : 'Log in & refresh'),
-      el('button', { type: 'button', class: 'btn small ghost', onclick: () => { const all = store.connectorKeys(); delete all.kite; store.setConnectorKeys(all); toast('Kite keys removed from this device'); ctx.rebuild(); } }, 'Forget keys'),
+      el('button', { type: 'button', class: 'btn small ghost', onclick: () => { store.setConnectorKey('kite', null); toast('Kite keys removed from this device'); ctx.rebuild(); } }, 'Forget keys'),
     ]) : null,
     native ? null : el('details', { open: !k.apiKey }, [
       el('summary', { class: 'small' }, k.apiKey ? 'Change the Kite app' : 'Set up (once)'),
       el('ol', { class: 'small' }, [
         el('li', {}, ['Sign in at ', el('a', { href: 'https://developers.kite.trade/apps', target: '_blank', rel: 'noopener noreferrer' }, 'developers.kite.trade ↗'), ' and create a Personal app.']),
-        el('li', {}, ['Set its Redirect URL to ', el('code', {}, KITE_REDIRECT), '.']),
+        el('li', {}, ['Set its Redirect URL to ', el('code', {}, KITE_REDIRECT), '. An app you set up earlier with the techswitch.in/wealthily address keeps working.']),
         el('li', {}, 'Paste the app’s API key and secret here and log in.'),
       ]),
       el('form', { onsubmit: connect }, [

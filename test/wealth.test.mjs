@@ -1,7 +1,7 @@
 // Wealth Ally: totals, allocation, projections and statement reading.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summary, split, fundClass, grow, project, checks, merge } from '../js/engines/wealth.js';
+import { summary, split, fundClass, grow, project, checks, merge, npsExit } from '../js/engines/wealth.js';
 import { parseHoldings, findTriple, typeOf, isoDate } from '../js/engines/holdings-import.js';
 import { facts, viewState, blankProfile } from '../js/engines/profile.js';
 
@@ -59,8 +59,39 @@ test('Sukanya Samriddhi: deposits for 15 years, matures at 21', () => {
 
 test('PPF past 15 years moves into a 5-year extension', () => {
   const p = project({ type: 'ppf', value: 1000000, details: { openedOn: '2008-06-01', yearly: 0 } }, new Date('2026-01-01'));
-  assert.equal(p.date, '2028-06-01');
+  assert.equal(p.date, '2029-03-31'); // opened in FY 2008-09: 15 full years end 31 March 2024
   assert.match(p.note, /first 5-year extension/);
+});
+
+test('PPF matures 15 full financial years after the one it was opened in', () => {
+  const at = (openedOn) => project({ type: 'ppf', value: 1, details: { openedOn } }, new Date('2026-12-31')).date;
+  assert.equal(at('2016-05-10'), '2032-03-31');
+  assert.equal(at('2017-03-31'), '2032-03-31');
+  assert.equal(at('2017-04-01'), '2033-03-31');
+});
+
+test('NPS exit: PFRDA slabs from December 2025', () => {
+  assert.deepEqual(npsExit(800000), { lump: 800000, annuity: 0, rule: 'all' });
+  assert.deepEqual(npsExit(1000000), { lump: 600000, annuity: 400000, rule: 'middle' });
+  assert.equal(npsExit(10000000).lump, 8000000);
+  assert.equal(npsExit(10000000, 'govt').lump, 6000000);
+  const note = (details) => project({ type: 'nps', value: 5000000, details: { age: 50, ...details } }, new Date('2026-12-31')).note;
+  assert.match(note({}), /up to 80%.*at least 20%.*Only 60%/);
+  assert.match(note({ sector: 'govt' }), /up to 60%.*at least 40%.*tax-free/);
+  assert.match(note({ retireAt: 75 }), /^At 75/);
+  assert.equal(project({ type: 'nps', value: 1, details: { age: 50, tier: 'II' } }), null);
+});
+
+test('checks: deposit insurance per bank, and quarterly rates that have run out', () => {
+  const w = { holdings: [
+    { type: 'bank', institution: 'HDFC Bank', value: 300000 }, { type: 'fd', institution: 'HDFC Bank', value: 400000 },
+    { type: 'fd', institution: 'India Post (Post Office Savings)', value: 900000 }, { type: 'bank', institution: 'Axis Bank', value: 400000 },
+    { type: 'ppf', value: 1000, details: { openedOn: '2020-01-01' } },
+  ] };
+  const say = (day) => checks(w, summary(w), 0, new Date(day)).map((c) => c.text).join('\n');
+  assert.match(say('2027-01-15'), /₹7,00,000 sits with HDFC Bank/);
+  assert.doesNotMatch(say('2027-01-15'), /India Post|Axis|every quarter/);
+  assert.match(say('2027-04-02'), /every quarter/);
 });
 
 test('EPF projects to 58, NPS to 60 with the 60% lump sum noted', () => {

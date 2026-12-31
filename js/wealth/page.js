@@ -53,7 +53,7 @@ export function showWealth(main, signal) {
     btn.textContent = 'Refreshing…';
     try {
       const r = await refreshPrices(wealth(), saveWealth);
-      toast(r.updated ? `Updated ${r.updated} price${r.updated > 1 ? 's' : ''}${r.failed ? `; ${r.failed} not found` : ''}` : r.message || 'No prices changed');
+      toast(r.updated ? `Updated ${r.updated} price${r.updated > 1 ? 's' : ''}${r.failed ? `; ${r.failed} not found` : ''}${r.problem ? `. ${r.problem}` : ''}` : r.problem || r.message || 'No prices changed');
     } catch (e) {
       toast(e.message || 'Could not refresh prices');
     }
@@ -113,7 +113,7 @@ function dashboard(w, s, f, rebuild) {
             el('td', { class: 'num' }, money(p.value)),
           ]))),
         ]) : el('p', { class: 'muted' }, 'Add a PPF or Sukanya Samriddhi opening date, a deposit’s maturity date, or your age on EPF and NPS to see what they will be worth.'),
-        el('p', { class: 'muted small' }, `Rates used unless you set your own: PPF ${RATES.ppf}%, Sukanya Samriddhi ${RATES.ssy}%, EPF ${RATES.epf}%, NPS ${RATES.nps}% (an assumption). Government rates are reset every quarter.`),
+        el('p', { class: 'muted small' }, `Rates used unless you set your own: PPF ${RATES.ppf}%, Sukanya Samriddhi ${RATES.ssy}%, EPF ${RATES.epf}%, NPS ${RATES.nps}% (an assumption). PPF and Sukanya Samriddhi rates are for ${RATES.asOf} and are reset every quarter; EPF is the 2025-26 rate, the latest announced.`),
       ]),
     ]),
     holdingsList(w, s, rebuild),
@@ -251,7 +251,9 @@ const DETAIL_FIELDS = {
   nps: (d, set) => [
     field('Tier', select(d.tier || 'I', [['I', 'Tier I (pension)'], ['II', 'Tier II (withdrawable)']], (v) => set({ tier: v }))),
     field('Equity share (%)', numberInput(d.equityPct ?? '', (v) => set({ equityPct: v }), { max: 100, placeholder: '50' }), 'Up to 75% in active choice; lower in auto choice as you age.'),
-    field('Your age', numberInput(d.age ?? '', (v) => set({ age: v }), { max: 75 })),
+    field('You joined as', select(d.sector || 'other', [['other', 'Private or self-employed'], ['govt', 'Government employee']], (v) => set({ sector: v })), 'Sets how much you can take as cash at the end: up to 80%, or 60% for government employees.'),
+    field('Your age', numberInput(d.age ?? '', (v) => set({ age: v }), { max: 84 })),
+    field('Take it out at age', numberInput(d.retireAt ?? '', (v) => set({ retireAt: v }), { min: 60, max: 85, placeholder: '60' }), 'You can stay invested until 85.'),
     field('Monthly contribution (you + employer)', moneyInput(d.monthly, (n) => set({ monthly: n }))),
     field('Expected return (% a year)', numberInput(d.rate ?? '', (v) => set({ rate: v }), { step: 0.5, placeholder: String(RATES.nps) })),
   ],
@@ -261,14 +263,14 @@ const DETAIL_FIELDS = {
     field('Interest rate (% a year)', numberInput(d.rate ?? '', (v) => set({ rate: v }), { step: 0.05, placeholder: String(RATES.epf) })),
   ],
   ppf: (d, set) => [
-    field('Opened on', dateInput(d.openedOn, (v) => set({ openedOn: v })), 'Matures at the end of 15 financial years; you can extend in blocks of 5.'),
-    field('You deposit each year', moneyInput(d.yearly, (n) => set({ yearly: n })), '₹500 to ₹1,50,000 a year; deposits up to that count for Section 80C.'),
+    field('Opened on', dateInput(d.openedOn, (v) => set({ openedOn: v })), 'Matures after 15 full financial years, not counting the one you opened it in; you can extend in blocks of 5.'),
+    field('You deposit each year', moneyInput(d.yearly, (n) => set({ yearly: n })), '₹500 to ₹1,50,000 a year; counts for the Section 123 deduction (earlier 80C) if you use the old tax regime.'),
     field('Interest rate (% a year)', numberInput(d.rate ?? '', (v) => set({ rate: v }), { step: 0.05, placeholder: String(RATES.ppf) })),
   ],
   ssy: (d, set) => [
     field('Opened on', dateInput(d.openedOn, (v) => set({ openedOn: v })), 'Deposits for 15 years; the account matures 21 years after opening.'),
     field('Daughter’s date of birth', dateInput(d.girlDob, (v) => set({ girlDob: v })), 'The account can be opened until she turns 10.'),
-    field('You deposit each year', moneyInput(d.yearly, (n) => set({ yearly: n })), '₹250 to ₹1,50,000 a year (Section 80C, tax-free interest and maturity).'),
+    field('You deposit each year', moneyInput(d.yearly, (n) => set({ yearly: n })), '₹250 to ₹1,50,000 a year. Interest and maturity are tax-free; deposits count for Section 123 (earlier 80C) in the old tax regime.'),
     field('Interest rate (% a year)', numberInput(d.rate ?? '', (v) => set({ rate: v }), { step: 0.05, placeholder: String(RATES.ssy) })),
   ],
   gold: (d, set) => [field('Grams', numberInput(d.grams ?? '', (v) => set({ grams: v }), { step: 0.01 }))],

@@ -17,6 +17,8 @@ import hustle from './tools/hustle.js';
 import { showWealth, wealthTeaser } from './wealth/page.js';
 import { handleReturn as aaReturn } from './wealth/aa.js';
 import { handleReturn as kiteReturn } from './wealth/kite.js';
+import { lockCard } from './lock.js';
+import { showPrivacy } from './privacy.js';
 
 const TOOLS = [income, debt, spending, salary, savings, hustle];
 const byId = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
@@ -94,6 +96,7 @@ function route() {
   for (const a of document.querySelectorAll('[data-route]')) a.toggleAttribute('aria-current', a.dataset.route === id);
   if (byId[id]) showTool(byId[id]);
   else if (id === 'settings') showSettings();
+  else if (id === 'privacy') showPrivacy(main);
   else if (id === 'data') showData();
   else if (id === 'wealth') { current = new AbortController(); showWealth(main, current.signal); }
   else showHome();
@@ -498,21 +501,23 @@ function showSettings() {
       card('Claude', [
         field('Anthropic API key', el('div', { class: 'key-row' }, [keyInput, show])),
         el('label', { class: 'check-row', for: 'remember-key' }, [remember, ' Remember the key on this device (otherwise it’s forgotten when you close the tab)']),
-        el('p', { class: 'muted small' }, ['Get a key at ', el('a', { href: 'https://console.anthropic.com/settings/keys', target: '_blank', rel: 'noopener noreferrer' }, 'console.anthropic.com'), '. Usage is billed to your Anthropic account. The key is stored only in this browser and sent only to api.anthropic.com. Use a key with a spending limit, and remove it on a shared computer.']),
+        el('p', { class: 'muted small' }, ['Get a key at ', el('a', { href: 'https://console.anthropic.com/settings/keys', target: '_blank', rel: 'noopener noreferrer' }, 'console.anthropic.com'), '. Usage is billed to your Anthropic account. The key is stored only on this device and sent only to api.anthropic.com. Use a key with a spending limit, and remove it on a shared computer.']),
         el('div', { class: 'grid-2' }, [
           field('Model', select(s.model, MODELS.map((m) => [m.id, `${m.name} · ${m.note}`]), (v) => store.saveSettings({ model: v }))),
           field('Effort', select(s.effort, EFFORTS.map((e) => [e, e[0].toUpperCase() + e.slice(1) + (e === 'medium' ? ' (default)' : e === 'high' ? ' · slower, more thorough' : ' · fastest')]), (v) => store.saveSettings({ effort: v }))),
         ]),
       ]),
+      lockCard(showSettings),
       card('Your data', [
-        el('p', { class: 'muted small' }, 'Everything you enter is saved in this browser’s local storage. Nothing goes to a Wealthily server; there isn’t one.'),
+        el('p', { class: 'muted small' }, ['Everything you enter is saved on this device only. Browsers can clear it: Safari does after 7 days of use without a visit, and so does clearing your history. Keep a backup. ', el('a', { href: '#/privacy' }, 'What is stored and what leaves this device')]),
+        el('p', { class: 'small' }, s.lastBackup ? `Last backup: ${new Date(s.lastBackup).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'No backup made yet.'),
         el('div', { class: 'btn-row' }, [
-          el('button', { type: 'button', class: 'btn ghost', onclick: () => download(`wealthily-backup-${new Date().toISOString().slice(0, 10)}.json`, store.exportAll(), 'application/json') }, 'Export backup'),
+          el('button', { type: 'button', class: 'btn ghost', onclick: () => { store.saveSettings({ lastBackup: new Date().toISOString() }); download(`wealthily-backup-${new Date().toISOString().slice(0, 10)}.json`, store.exportAll(), 'application/json'); showSettings(); } }, 'Export backup'),
           el('button', { type: 'button', class: 'btn ghost', onclick: () => fileInput.click() }, 'Import backup'),
           fileInput,
-          el('button', { type: 'button', class: 'btn danger', onclick: () => { if (confirm('Erase all Wealthily data and your API key from this browser?')) { store.eraseAll(); profile.reload(); setCurrency('INR'); toast('All data erased'); showSettings(); } } }, 'Erase everything'),
+          el('button', { type: 'button', class: 'btn danger', onclick: () => { if (confirm('Erase all Wealthily data, keys and the app lock from this device? This can’t be undone.')) { store.eraseAll(); profile.reload(); setCurrency('INR'); toast('All data erased'); showSettings(); } } }, 'Erase everything'),
         ]),
-        el('p', { class: 'muted small' }, 'The backup file does not include your API key.'),
+        el('p', { class: 'muted small' }, 'The backup file is not encrypted, so keep it somewhere private. It leaves out your Anthropic, exchange and broker keys.'),
       ]),
     ]),
   );

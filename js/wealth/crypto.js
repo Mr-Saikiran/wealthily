@@ -7,6 +7,7 @@ import { el, toast } from '../ui.js';
 import * as store from '../store.js';
 import { api } from './connectors.js';
 import { merge } from '../engines/wealth.js';
+import { canFetch, nativeFetch } from '../native.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -30,6 +31,7 @@ export async function ed25519Hex(secretHex, message) {
 export const EXCHANGES = {
   coindcx: {
     name: 'CoinDCX',
+    direct: { url: 'https://api.coindcx.com/exchange/v1/users/balances', method: 'POST' },
     keysUrl: 'https://coindcx.com/api-dashboard',
     help: 'CoinDCX → Profile → API Dashboard → Create API key. Leave trading off; reading balances needs no permission beyond the key itself. Don’t bind it to an IP address.',
     async sign({ key, secret }) {
@@ -68,7 +70,11 @@ export const EXCHANGES = {
 export async function fetchExchange(id, creds) {
   const ex = EXCHANGES[id];
   const signed = await ex.sign(creds);
-  const res = await api(`relay/${id}`, { method: 'POST', body: signed, timeout: 30000 });
+  // CoinDCX's firewall turns away requests that come from a cloud server, so the phone apps, which can
+  // call it from the phone itself, do that.
+  const res = ex.direct && canFetch() ? await nativeFetch({ ...ex.direct, headers: { 'Content-Type': 'application/json', ...signed.headers }, data: signed.body })
+    : await api(`relay/${id}`, { method: 'POST', body: signed, timeout: 30000 });
+  if (res.blocked) throw new Error(`${ex.name}'s firewall turned away the request from techswitch.in's relay before checking your key, so the key may be fine. ${ex.direct ? 'The Wealthily phone app calls it straight from your phone and isn’t affected. Or' : 'Try again later, or'} add the coins by hand: their prices still refresh.`);
   if (res.status >= 400) throw new Error(`${ex.name} refused the request (${res.status}): ${res.message || 'check the API key and secret'}`);
   const rows = ex.read(res.data).filter((r) => r.symbol && r.qty > 0);
   const { prices } = await api('crypto-prices');
@@ -117,7 +123,7 @@ export function cryptoCard(ctx) {
     if (!creds.key || !creds.secret) { status.textContent = 'Paste both the API key and the secret.'; return; }
     try {
       await sync(id, creds);
-      store.setConnectorKeys({ ...store.connectorKeys(), [id]: creds }, remember.checked);
+      store.setConnectorKey(id, creds, remember.checked);
     } catch (err) {
       status.textContent = /Ed25519|Unrecognized|not supported/i.test(err.message) ? 'This browser can’t sign CoinSwitch requests (it needs Ed25519 support). Update the browser or use the phone app.' : err.message;
     }
@@ -126,12 +132,12 @@ export function cryptoCard(ctx) {
   const linked = Object.keys(keys).filter((id) => EXCHANGES[id]);
   return el('section', { class: 'connector' }, [
     el('h3', {}, 'Crypto (CoinDCX, CoinSwitch, WazirX)'),
-    el('p', { class: 'muted small' }, 'Use a read-only API key. The secret stays on this device and signs each request here; only the key and the signature pass through techswitch.in to the exchange. Wallets and other exchanges can be added by hand as Crypto.'),
+    el('p', { class: 'muted small' }, 'Use a read-only API key, with trading and withdrawals off. The secret stays on this device and signs each request here; only the key and the signature pass through techswitch.in to the exchange. An app lock (Settings) encrypts saved keys. Wallets and other exchanges can be added by hand as Crypto.'),
     linked.length ? el('ul', { class: 'linked' }, linked.map((id) => el('li', { class: 'status-line small' }, [
       el('span', { class: 'chip' }, EXCHANGES[id].name),
       ctx.wealth().connections?.[id]?.at ? el('span', { class: 'muted' }, `updated ${new Date(ctx.wealth().connections[id].at).toLocaleString('en-IN')}`) : null,
       el('button', { type: 'button', class: 'btn small', onclick: () => sync(id, store.connectorKeys()[id]).catch((err) => { status.textContent = err.message; }) }, 'Refresh'),
-      el('button', { type: 'button', class: 'btn small ghost', onclick: () => { const k = store.connectorKeys(); delete k[id]; store.setConnectorKeys(k); toast(`${EXCHANGES[id].name} key removed from this device`); ctx.rebuild(); } }, 'Forget key'),
+      el('button', { type: 'button', class: 'btn small ghost', onclick: () => { store.setConnectorKey(id, null); toast(`${EXCHANGES[id].name} key removed from this device`); ctx.rebuild(); } }, 'Forget key'),
     ]))) : null,
     el('form', { onsubmit: connect }, [
       el('label', { class: 'ctl' }, [el('span', {}, 'Exchange'), exSel]),

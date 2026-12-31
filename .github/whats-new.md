@@ -1,6 +1,5 @@
-- **FinAdvizor is now Wealthily.** Same app and the same data: your saves move over on first launch. This is a new app ID (`in.techswitch.wealthily`), so on Android install it alongside the old app, open it once, then remove FinAdvizor.
-- **Wealth Ally: your net worth in one place.** Bank accounts, cash, deposits, mutual funds, stocks, ETFs, bonds and SGBs, NPS, EPF, PPF, Sukanya Samriddhi, crypto, gold and property, minus your loans and cards. It shows where your money is, how many months of spending you can reach quickly, and what PPF, Sukanya Samriddhi, EPF, NPS and FDs will be worth at maturity.
-- **Connect and import:** CAMS/KFintech CAS and NSDL/CDSL e-CAS PDFs (read on the phone), Zerodha shares and Coin mutual funds through a free Kite Connect personal app (on the web), CoinDCX, CoinSwitch and WazirX with read-only API keys, live mutual fund NAVs from AMFI, and the Account Aggregator (Finvu and others) once the server's FIU access is switched on.
-- Loans and cash you add in Wealth Ally feed the Debt Elimination and Automated Savings modules.
-- **Loans, read by AI.** Upload loan statements, card statements or a credit report: Claude (with your API key) fills in each loan's balance, interest rate, EMI and months left, and the panel beside your loans suggests what to pay off first and what a prepayment saves.
-- **Bank accounts** are now chosen from India's major banks, with a Savings or Current type.
+- **App lock.** Settings → App lock encrypts everything saved on the phone, keys included, with a passcode.
+- **Rules brought up to date:** NPS exits (up to 80% as cash, or 60% for government employees), PPF maturity by financial year, small-savings rates for January–March 2027, the Income-tax Act 2025 section numbers, and RBI's prepayment rules.
+- **CoinDCX works again.** The app calls CoinDCX straight from the phone, and prices come from WazirX when CoinDCX doesn't answer.
+- **Deposit insurance check:** a note when more than ₹5 lakh sits with one bank.
+- **Privacy page** listing what is stored and what leaves the phone. Fonts are now built in, so the app looks the same offline.

@@ -161,9 +161,9 @@ jobs:
         run: |
           version="$VERSION"
           tag="$TAG"
-          if [ "$SIGNED" = "true" ]; then android="release-signed"; else android="debug-signed (fine for sideloading; not for the Play Store)"; fi
+          if [ "$SIGNED" = "true" ]; then android="release-signed"; else android="debug-signed, so it can't install over an earlier version: export a backup in Settings, uninstall, install this one, then import the backup"; fi
           cat > notes.md <<NOTES
-          Wealthily $tag: six money analyses on one set of your numbers, as a phone app. Same app as https://techswitch.in/wealthily/. It works offline; "Run with Claude" needs a connection and your own Anthropic API key.
+          Wealthily $tag: six money analyses on one set of your numbers, as a phone app. Same app as https://wealthily.techswitch.in/. It works offline; "Run with Claude" needs a connection and your own Anthropic API key.
 
           $(if [ -f .github/whats-new.md ]; then printf '### What is new\n\n'; sed 's/^/          /' .github/whats-new.md; fi)
 

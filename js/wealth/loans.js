@@ -44,7 +44,9 @@ Rules:
 - Use only figures the documents show. Never guess a balance, rate or EMI. If the remaining tenure is not stated, work it out only when balance, rate and EMI are all known; otherwise null.
 - Leave out closed loans and accounts with nothing owed. If the same loan appears in several documents, give it once with the latest figures.
 - Amounts are plain numbers in rupees (no commas, no ₹, no lakh/crore words).
-- Give 3 to 6 suggestions, the biggest saving first, specific to these loans and the numbers given about the person: which loan to prepay first and what a realistic prepayment saves, balance transfer or refinance when a rate is well above what lenders currently offer, clearing card balances, the EMI-to-income ratio, tax effects (Section 24(b) and 80C for home loans, 80E for education loans, and that the new tax regime allows neither 24(b) for self-occupied homes nor 80C), and foreclosure charges (RBI bars them on floating-rate loans to individuals). No generic advice, no product promotion.`;
+- Give 3 to 6 suggestions, the biggest saving first, specific to these loans and the numbers given about the person: which loan to prepay first and what a realistic prepayment saves, balance transfer or refinance when a rate is well above what lenders currently offer, clearing card balances, the EMI-to-income ratio, tax effects, and foreclosure charges. No generic advice, no product promotion.
+- Tax: the Income-tax Act 2025 applies from 1 April 2026 and renumbered the sections. Give the new number with the old one: Section 22 (earlier 24(b)) for home loan interest, Section 123 (earlier 80C) for principal, Section 129 (earlier 80E) for education loan interest. All three need the old tax regime, except interest on a let-out home.
+- Prepayment: RBI's Pre-payment Charges on Loans Directions, 2025 bar charges on floating-rate, non-business loans to individuals sanctioned or renewed on or after 1 January 2026; earlier RBI rules already barred them on floating-rate home loans. For fixed-rate loans the lender's disclosed charge applies, so subtract it from the saving.`;
 
 const readAs64 = (bytes) => {
   let s = '';

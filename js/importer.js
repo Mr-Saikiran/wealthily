@@ -1,7 +1,7 @@
-// Reads a statement file or link into transactions. PDFs are read in the browser with pdf.js
-// (loaded only when needed); nothing is uploaded. Links are fetched by the phone app itself, by the
-// browser when the host allows it, or else through techswitch.in's statement fetcher (PDF/CSV only,
-// nothing kept), because report hosts such as Axio's do not let other websites read their files.
+// Reads a statement file or link into transactions. PDFs are read on the device with pdf.js
+// (loaded only when needed); nothing is uploaded. Links are fetched by the phone app itself, or in a
+// browser through techswitch.in's statement fetcher (PDF/CSV only, nothing kept), because report hosts
+// such as Axio's do not let other websites read their files.
 import { rowsFromPages, rowsFromText, toTransactions, toLines } from './engines/statement.js';
 import { isNative } from './native.js';
 
@@ -85,12 +85,9 @@ export async function fetchLink(raw) {
       if (/refused/.test(e.message)) throw e;
     }
   }
-  // Browsers: the host may allow it directly.
-  try {
-    const res = await fetch(url.href, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) });
-    if (res.ok) return new Uint8Array(await res.arrayBuffer());
-  } catch { /* blocked by CORS; use the fetcher */ }
-  const base = isNative() ? 'https://techswitch.in/wealthily/' : new URL('./', location.href).href;
+  // Browsers: always through the fetcher. The page's security policy lets it call only its own address
+  // and Anthropic, so a script that got in could not send your data anywhere else.
+  const base = isNative() ? 'https://wealthily.techswitch.in/' : new URL('./', location.href).href;
   let res;
   try {
     res = await fetch(new URL(`api/fetch?url=${encodeURIComponent(url.href)}`, base), { credentials: 'omit', signal: AbortSignal.timeout(60000) });

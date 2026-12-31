@@ -109,7 +109,7 @@ export function loanAdvice(debts = [], { income = 0, spending = 0, liquid = 0 } 
     const step = num(target.balance) > 1000000 ? 100000 : num(target.balance) > 200000 ? 50000 : Math.round(num(target.balance) / 4 / 1000) * 1000;
     const e = prepayEffect(target.balance, rateOf(target), target.emi, step);
     if (e.interestSaved > 0 && e.amount > 0) {
-      out.push({ level: 'good', title: `Prepaying ${inr(e.amount)} on the ${label(target)} saves ${inr(e.interestSaved)}`, text: `Keep the EMI the same and it ends ${e.monthsSaved} month${e.monthsSaved === 1 ? '' : 's'} sooner. Most floating-rate loans to individuals have no prepayment charge (RBI rule); check fixed-rate loans for a fee.` });
+      out.push({ level: 'good', title: `Prepaying ${inr(e.amount)} on the ${label(target)} saves ${inr(e.interestSaved)}`, text: `Keep the EMI the same and it ends ${e.monthsSaved} month${e.monthsSaved === 1 ? '' : 's'} sooner. RBI bars prepayment charges on floating-rate loans to individuals that aren’t for business (its 2025 directions cover every lender for loans sanctioned or renewed from 1 January 2026). On a fixed-rate loan the lender may charge a fee, which has to be in your loan’s key facts statement or agreement.` });
     }
   }
 
@@ -119,7 +119,7 @@ export function loanAdvice(debts = [], { income = 0, spending = 0, liquid = 0 } 
   }
 
   const home = live.find((d) => d.kind === 'home');
-  if (home) out.push({ level: 'info', title: 'Home loan tax benefit', text: 'Under the old tax regime, interest up to ₹2 lakh a year on a self-occupied home (Section 24b) and principal within the ₹1.5 lakh of Section 80C are deductible. The new regime allows neither, so a prepayment there loses nothing.' });
+  if (home) out.push({ level: 'info', title: 'Home loan tax benefit', text: 'Under the old tax regime, interest up to ₹2 lakh a year on a self-occupied home (Section 22 of the Income-tax Act 2025, earlier 24(b)) and principal within the ₹1.5 lakh of Section 123 (earlier 80C) are deductible. The new regime allows neither, so a prepayment there loses nothing.' });
 
   const missing = live.filter((d) => d.kind !== 'card' && (!(num(d.emi) > 0) || d.rate === '' || d.rate == null));
   if (missing.length) out.push({ level: 'info', title: 'Add the EMI and rate to see more', text: `${missing.map(label).join(', ')}: without the EMI and interest rate, the tenure and prepayment savings can’t be worked out.` });

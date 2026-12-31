@@ -89,12 +89,12 @@ function connectForm(ctx, s) {
     if (!chosen.size) { status.textContent = 'Choose at least one kind of account.'; return; }
     status.textContent = 'Creating the consent request…';
     try {
-      const redirect = isNative() ? 'https://techswitch.in/wealthily/?aa-return' : `${location.origin}${location.pathname}?aa-return`;
+      const redirect = isNative() ? 'https://wealthily.techswitch.in/?aa-return' : `${location.origin}${location.pathname}?aa-return`;
       const c = await api('aa/consents', { method: 'POST', body: { mobile: m, aa: aaSel.value, fiTypes: [...chosen], months: 12, redirect } });
       save({ mobile: m, aa: aaSel.value, fiTypes: [...chosen], consentId: c.id, consentStatus: 'PENDING', requestedAt: new Date().toISOString() });
       status.textContent = 'Opening your Account Aggregator to approve…';
       if (isNative()) { openExternal(c.url); poll(); }
-      else location.assign(c.url);
+      else { await store.flush(); location.assign(c.url); }
     } catch (e) {
       status.textContent = e.message;
     }
